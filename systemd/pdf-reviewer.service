@@ -1,0 +1,14 @@
+[Unit]
+Description=PDF reviewer (Rust)
+After=network.target
+
+[Service]
+WorkingDirectory=%h/projects/pdf-reviewer
+ExecStart=%h/projects/pdf-reviewer/target/release/pdf-reviewer
+Environment=PORT=8890
+Environment=IDLE_TIMEOUT_SECS=600
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

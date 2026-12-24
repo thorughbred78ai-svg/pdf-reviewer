@@ -108,6 +108,7 @@ After=network.target
 WorkingDirectory=%h/projects/pdf-reviewer
 ExecStart=%h/projects/pdf-reviewer/target/release/pdf-reviewer
 Environment=PORT=8890
+Environment=IDLE_TIMEOUT_SECS=600
 Restart=on-failure
 RestartSec=5
 
@@ -118,6 +119,25 @@ WantedBy=default.target
 ```bash
 systemctl --user daemon-reload
 systemctl --user enable --now pdf-reviewer.service
+```
+
+## systemd socket activation（閒置自動停）
+
+程式支援 systemd socket activation（無額外依賴）：由 `pdf-reviewer.socket`
+常駐監聽 `127.0.0.1:8890`，第一個連線進來才喚醒 `pdf-reviewer.service`
+（systemd 以 fd 3 傳入 listening socket，程式偵測 `LISTEN_FDS` 後接手）；
+閒置超過 `IDLE_TIMEOUT_SECS` 秒（service 預設 600，設 0 停用）程式自行
+以 exit 0 結束（`Restart=on-failure` 不會重啟），socket 仍在，下次連線
+再喚醒。直接執行 binary（無 `LISTEN_FDS`）則照常自行 bind。
+
+unit 範例在 [`systemd/`](systemd/)：
+
+```bash
+cp systemd/pdf-reviewer.service systemd/pdf-reviewer.socket ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user disable --now pdf-reviewer.service   # service 不要 enable
+systemctl --user enable --now pdf-reviewer.socket     # 只 enable socket
+curl http://127.0.0.1:8890/                   # 首次連線喚醒
 ```
 
 ## 限制
