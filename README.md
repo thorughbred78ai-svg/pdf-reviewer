@@ -10,14 +10,20 @@
 
 前端（`src/index.html`，編譯時內嵌進 binary）：
 
-- pdf.js 逐頁檢視、縮放、拖放或點擊開啟 PDF
+- pdf.js 逐頁檢視、縮放、點擊或拖放開啟 PDF（可拖放到視窗任一處）
+- 未開檔時三步驟新手引導（開啟 PDF → 選取文字加意見 → 匯出）
+- 左側欄：各頁縮圖（點選跳頁、目前頁高亮）與 PDF 目錄書籤（無目錄時顯示提示），可收合
+- 全文搜尋：命中計數、上一筆／下一筆（Enter／Shift+Enter）、跳至命中頁並高亮定位
+- 檢視：適應寬度／適應整頁、Ctrl+滾輪縮放、頁碼輸入跳頁
 - 文字選取複製
 - 底線＋意見：選取文字加紅色底線，旁邊出現 callout 意見框
-- 貼注：點選頁面位置放置便利貼式意見
+- 貼注：點選頁面位置放置便利貼式意見（貼注／頁面意見 callout 可拖曳移動）
 - 本頁整體意見（右側面板，Ctrl+Enter 送出）
-- 意見清單：跳頁、刪除、編輯（callout 內編輯）
+- 意見分類（一般／重要／疑問／修正建議）與狀態（待處理／已回覆）：可切換、可依分類／狀態篩選
+- 意見總覽：點選意見跳至該頁並閃爍高亮；刪除、編輯（callout 內編輯）
+- 深色模式切換（localStorage 記憶）、快捷鍵說明（按 `?` 或「⌨ 快捷鍵」）、響應式窄螢幕側欄收合
 - 另存 PDF：pdf-lib 把標註燒入 PDF，並在最前面插入「審查意見彙整表」頁
-- 匯出 CSV（頁碼、類型、內容，含 BOM 可直接用 Excel 開）
+- 匯出 CSV（頁碼、類型、分類、狀態、內容，含 BOM 可直接用 Excel 開）
 
 後端持久化（本 Rust 版新增）：
 
@@ -25,6 +31,22 @@
 - 意見新增／編輯／刪除後自動存回後端（debounce 600ms）
 - 「📁 文件清單」可重新開啟或刪除已上傳文件（含其意見）
 - 後端不可用時自動 fallback 純前端模式（原單檔行為，意見只存在本頁記憶體）
+
+## 2026-12-24 UI/UX 改版重點
+
+參考 GitHub 同類專案的功能與介面慣例改版（僅借鏡功能設計，未複製程式碼）：
+
+- [react-pdf-highlighter](https://github.com/agentcooper/react-pdf-highlighter)：
+  意見總覽點選跳頁並高亮標示
+- [react-pdf-highlighter-plus](https://github.com/DanielHolloway/react-pdf-highlighter-plus)：
+  全文搜尋導覽、Ctrl+滾輪縮放、深色主題、可拖曳貼注
+- [Stirling-PDF](https://github.com/Stirling-Tools/Stirling-PDF)：
+  工具列分組、深色模式
+- [PDF.js viewer](https://github.com/mozilla/pdf.js)：
+  縮圖側欄、目錄書籤、適應寬度／整頁、快捷鍵
+
+改版只動前端 `src/index.html`（1340 → 1916 行），後端 API 不變；
+改版前原檔備份為 `src/index.html.bak-20261224`（不入 repo）。
 
 ## 架構
 
@@ -58,9 +80,11 @@
 | PUT | `/api/reviews/{id}` | 寫入意見 JSON（須含 `items` 陣列，上限 10MB） |
 
 意見 JSON 格式即前端 `items` 陣列：每筆含 `id`、`page`、`type`
-（`underline`／`note`／`comment`）、`text`、`time`，底線另含 `selText`、
-`pctRects`、錨點百分比座標，貼注／頁面意見含 `xPct`／`yPct`
-（皆為頁面相對座標，縮放不影響位置）。
+（`underline`／`note`／`comment`）、`text`、`time`、`category`
+（一般／重要／疑問／修正建議）、`status`（`pending` 待處理／`replied` 已回覆），
+底線另含 `selText`、`pctRects`、錨點百分比座標，貼注／頁面意見含 `xPct`／`yPct`
+（皆為頁面相對座標，縮放不影響位置）。`category`／`status` 為 2026-12-24 改版新增欄位，
+舊資料缺欄位時前端自動補為「一般／待處理」，API 與舊格式完全相容。
 
 ## 建置與執行
 

@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PDF 審查意見系統</title>
+<script>try{if(localStorage.getItem('pdf-reviewer-theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <style>
@@ -222,6 +223,131 @@ input[type=file]{display:none}
 .doc-btn.del:hover{background:var(--red-seal);color:#fff}
 .doc-empty{text-align:center;color:var(--border);font-size:13px;letter-spacing:1px;padding:30px 10px;line-height:2}
 #st-backend{color:#888}
+
+/* ═══ 2026-12-24 UI/UX 改版（參考 react-pdf-highlighter / Stirling-PDF / PDF.js viewer） ═══ */
+.btn,.nav-btn,.tool-btn{border-radius:6px}
+.ann-card{border-radius:8px;box-shadow:0 1px 4px var(--shadow);cursor:pointer;border-left:3px solid var(--gold)}
+.ann-card.replied{border-left-color:#2e7d32;opacity:.82}
+.rp-ta{border-radius:8px}
+#pdf-container{box-shadow:0 6px 28px rgba(0,0,0,.38),0 0 0 1px rgba(0,0,0,.12)}
+.ann-callout .ann-body{color:#1a1410}
+.tool-group{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.35);padding:3px 7px;border-radius:9px;border:1px solid var(--border-light)}
+.zoom-controls{margin-left:auto}
+#page-input{width:44px;padding:4px 2px;text-align:center;border:1.5px solid var(--border-light);border-radius:6px;font-family:'JetBrains Mono',monospace;font-size:12px;background:var(--paper);color:var(--ink)}
+#search-input{width:158px;padding:5px 9px;border:1.5px solid var(--border-light);border-radius:6px;font-family:inherit;font-size:12px;background:var(--paper);color:var(--ink);outline:none}
+#search-input:focus{border-color:var(--gold)}
+#search-count{font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--gold);min-width:34px;text-align:center;white-space:nowrap}
+#right-toggle{display:none}
+/* 左側縮圖/目錄側欄 */
+.left-panel{width:176px;flex-shrink:0;display:flex;flex-direction:column;background:var(--panel-bg);border-right:2px solid var(--border);overflow:hidden}
+body.sidebar-hidden .left-panel{display:none}
+.lp-tabs{display:flex;flex-shrink:0;border-bottom:1.5px solid var(--border-light)}
+.lp-tab{flex:1;padding:8px 0;border:none;background:var(--paper-dark);cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;letter-spacing:2px;color:var(--border)}
+.lp-tab.active{background:var(--ink);color:var(--gold-light)}
+.lp-pane{flex:1;overflow-y:auto;padding:10px 8px}
+.lp-pane::-webkit-scrollbar{width:4px}
+.lp-pane::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:2px}
+.lp-empty{text-align:center;color:var(--border);font-size:12px;letter-spacing:1px;padding:26px 8px;line-height:2;opacity:.8}
+.thumb{margin:0 auto 12px;width:fit-content;cursor:pointer;text-align:center}
+.thumb canvas{display:block;width:132px;background:#fff;border:1px solid var(--border-light);border-radius:3px;box-shadow:0 2px 8px var(--shadow)}
+.thumb:hover canvas{border-color:var(--gold)}
+.thumb.active canvas{outline:3px solid var(--gold);outline-offset:1px}
+.thumb-num{font-size:11px;font-family:'JetBrains Mono',monospace;color:var(--border);margin-top:4px}
+.thumb.active .thumb-num{color:var(--red-seal);font-weight:700}
+.outline-list{list-style:none}
+.outline-item{padding:5px 7px;font-size:12px;line-height:1.5;border-radius:5px;cursor:pointer;word-break:break-all}
+.outline-item:hover{background:var(--paper-dark);color:var(--red-seal)}
+/* 搜尋高亮層 */
+#search-layer{position:absolute;top:0;left:0;z-index:4;pointer-events:none;overflow:hidden}
+.search-hl{position:absolute;background:rgba(255,213,79,.45);border-radius:2px}
+.search-hl.current{background:rgba(255,138,0,.55);outline:1.5px solid #e65100}
+/* 新手引導空狀態 */
+.steps{display:flex;flex-direction:column;gap:9px;margin-top:6px;text-align:left}
+.step{display:flex;gap:11px;align-items:center;background:var(--panel-bg);border:1px solid var(--border-light);border-radius:10px;padding:10px 16px;min-width:320px;box-shadow:0 2px 8px var(--shadow)}
+.step-num{width:26px;height:26px;flex-shrink:0;border-radius:50%;background:var(--red-seal);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.step b{display:block;font-size:13px;letter-spacing:1px;color:var(--ink)}
+.step small{font-size:11px;opacity:.75;letter-spacing:0}
+/* 全頁拖放覆蓋 */
+#drop-overlay{position:fixed;inset:0;z-index:8000;display:none;align-items:center;justify-content:center;background:rgba(26,20,16,.55);pointer-events:none}
+#drop-overlay.show{display:flex}
+#drop-overlay .drop-box{border:3px dashed var(--gold-light);border-radius:16px;padding:44px 64px;background:rgba(245,240,232,.94);color:var(--ink);font-size:19px;font-weight:700;letter-spacing:3px;text-align:center;line-height:2}
+/* 意見分類/狀態 */
+.rp-filters{display:flex;gap:6px;padding:7px 13px;border-bottom:1px solid var(--border-light);background:var(--panel-bg);flex-shrink:0}
+.rp-filters select,.rp-cat-row select{flex:1;padding:5px 6px;border:1.5px solid var(--border-light);border-radius:6px;font-family:inherit;font-size:12px;background:#fff;color:var(--ink);cursor:pointer}
+.rp-cat-row{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:12px;color:var(--border);letter-spacing:1px}
+.st-badge,.cat-badge{font-size:9px;padding:1px 5px;border-radius:8px;font-weight:700;letter-spacing:1px;white-space:nowrap}
+.st-pending{background:#fff3e0;color:#e65100;border:1px solid #ffcc80}
+.st-replied{background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7}
+.cat-badge{background:#ede7f6;color:#5e35b1;border:1px solid #d1c4e9}
+.ann-meta-row{display:flex;gap:4px;margin-top:4px}
+.ann-meta-row select{flex:1;min-width:0;padding:2px 3px;font-size:11px;font-family:inherit;border:1px solid #d8c9a8;border-radius:4px;background:#fffff5;color:#1a1410;cursor:pointer}
+.ann-callout.flash{animation:flashRing .55s ease-in-out 3}
+@keyframes flashRing{0%,100%{box-shadow:2px 3px 10px rgba(0,0,0,.22)}50%{box-shadow:0 0 0 4px var(--gold-light),0 0 22px 6px rgba(212,160,23,.75)}}
+/* 快捷鍵說明 */
+#help-modal{position:fixed;inset:0;background:rgba(26,20,16,.65);z-index:6000;display:none;align-items:center;justify-content:center}
+#help-modal.show{display:flex}
+.help-box{background:var(--panel-bg);border:2px solid var(--gold);border-radius:10px;width:min(520px,92vw);max-height:84vh;overflow-y:auto;padding:20px 24px}
+.help-box h2{font-size:15px;letter-spacing:2px;margin-bottom:13px}
+.help-box table{width:100%;border-collapse:collapse;font-size:12.5px}
+.help-box td{padding:5px 6px;border-bottom:1px solid var(--border-light)}
+.help-box td:first-child{white-space:nowrap;width:42%}
+kbd{background:var(--ink);color:var(--gold-light);border-radius:4px;padding:1px 7px;font-family:'JetBrains Mono',monospace;font-size:11px}
+.help-close{margin-top:15px;width:100%;padding:7px;background:var(--ink);color:var(--paper);border:none;border-radius:6px;font-family:inherit;font-size:13px;font-weight:600;letter-spacing:2px;cursor:pointer}
+/* 深色模式 */
+html.dark body{background:#171512;color:#ece5d5}
+html.dark header{background:#100e0c}
+html.dark .pdf-panel{background:#201c17}
+html.dark .pdf-toolbar{background:#2a251f}
+html.dark .pdf-viewport{background:#141210}
+html.dark .right-panel,html.dark .left-panel{background:#211d18}
+html.dark .rp-input{background:#26211b}
+html.dark .rp-list-hd,html.dark .rp-filters{background:#2a251f}
+html.dark .ann-card,html.dark .doc-row{background:#2b2620;border-color:#4a3f32}
+html.dark .ann-card-hd{background:#332c24;border-color:#4a3f32}
+html.dark .ann-card-txt,html.dark .doc-name{color:#ece5d5}
+html.dark .rp-ta,html.dark .rp-filters select,html.dark .rp-cat-row select,html.dark #search-input,html.dark #page-input{background:#1b1814;color:#ece5d5;border-color:#55483a}
+html.dark .tool-btn,html.dark .nav-btn{background:#2b2620;color:#d8cdb8;border-color:#55483a}
+html.dark .tool-btn.active{background:#b8860b;color:#171512;border-color:#b8860b}
+html.dark .tool-btn.active.t-ul{background:var(--red-seal);color:#fff;border-color:var(--red-seal)}
+html.dark .tool-btn.active.t-note{background:#7b1fa2;color:#fff;border-color:#7b1fa2}
+html.dark .tool-group{background:rgba(0,0,0,.28);border-color:#4a3f32}
+html.dark .doc-box,html.dark .help-box,html.dark .save-box{background:#26211b;color:#ece5d5}
+html.dark .drop-zone{color:#a89880}
+html.dark .step{background:#26211b;border-color:#4a3f32}
+html.dark .step b{color:#ece5d5}
+html.dark .lp-tab{background:#2b2620;color:#a89880}
+html.dark .lp-tab.active{background:#b8860b;color:#171512}
+html.dark .thumb canvas{border-color:#55483a}
+html.dark .outline-item{color:#ece5d5}
+html.dark .outline-item:hover{background:#332c24}
+html.dark .empty-st,html.dark .lp-empty{color:#a89880}
+html.dark .page-info{color:#ece5d5}
+html.dark .add-btn{background:#b8860b;color:#171512}
+html.dark kbd{background:#3a332a}
+/* 響應式 */
+@media (max-width:1100px){.right-panel{width:284px}.left-panel{width:156px}#search-input{width:118px}}
+@media (max-width:860px){
+  .left-panel{position:fixed;left:0;top:54px;bottom:24px;z-index:60;box-shadow:4px 0 18px rgba(0,0,0,.3)}
+  .right-panel{width:248px}
+  .header-dev{display:none}
+  header h1{font-size:14px;letter-spacing:1px}
+  .btn{padding:5px 8px;font-size:11px}
+  .step{min-width:0;width:min(340px,86vw)}
+}
+@media (max-width:640px){
+  .right-panel{position:fixed;right:0;top:54px;bottom:24px;z-index:60;width:min(300px,86vw);box-shadow:-4px 0 18px rgba(0,0,0,.3)}
+  body.right-hidden .right-panel{display:none}
+  #right-toggle{display:inline-flex}
+  .header-actions .btn-docs{display:none}
+  header{padding:0 8px}
+  .header-actions{gap:4px}
+  .btn{padding:5px 6px;font-size:11px;letter-spacing:0}
+  header h1{font-size:13px;white-space:nowrap}
+  .seal{width:26px;height:26px;flex-shrink:0}
+  .statusbar{gap:8px;font-size:10px;white-space:nowrap;overflow:hidden}
+  .statusbar>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mode-pill{flex-shrink:0}
+}
 </style>
 </head>
 <body>
@@ -236,6 +362,8 @@ input[type=file]{display:none}
     </div>
   </div>
   <div class="header-actions">
+    <button class="btn btn-docs" id="theme-btn" onclick="toggleTheme()" title="深色/淺色模式 (D)">🌙 深色</button>
+    <button class="btn btn-docs" id="help-btn" onclick="openHelp()" title="快捷鍵說明 (?)">⌨ 快捷鍵</button>
     <button class="btn btn-docs" id="docs-btn" onclick="openDocList()">📁 文件清單</button>
     <button class="btn btn-open" onclick="document.getElementById('fi').click()">📂 開啟 PDF</button>
     <button class="btn btn-save" id="save-btn" onclick="savePDF()" disabled>💾 另存 PDF</button>
@@ -245,33 +373,61 @@ input[type=file]{display:none}
 </header>
 
 <div class="main">
+  <aside class="left-panel" id="left-panel">
+    <div class="lp-tabs">
+      <button class="lp-tab active" id="tab-thumbs" onclick="switchTab('thumbs')">縮圖</button>
+      <button class="lp-tab" id="tab-outline" onclick="switchTab('outline')">目錄</button>
+    </div>
+    <div class="lp-pane" id="pane-thumbs"><div class="lp-empty">開啟 PDF 後<br>顯示各頁縮圖</div></div>
+    <div class="lp-pane" id="pane-outline" style="display:none"><div class="lp-empty">開啟 PDF 後<br>顯示目錄書籤</div></div>
+  </aside>
   <div class="pdf-panel">
     <div class="pdf-toolbar">
-      <button class="nav-btn" id="prev-btn" onclick="changePage(-1)" disabled>◀</button>
-      <span class="page-info" id="page-info">— / —</span>
-      <button class="nav-btn" id="next-btn" onclick="changePage(1)" disabled>▶</button>
-      <div class="toolbar-sep"></div>
-      <span class="tool-label">工具：</span>
-      <button class="tool-btn active" id="tool-none"      onclick="setMode('none')">🚫 關閉</button>
-      <button class="tool-btn"        id="tool-select"    onclick="setMode('select')">𝐓 選取</button>
-      <button class="tool-btn t-ul"   id="tool-underline" onclick="setMode('underline')"><span style="text-decoration:underline;text-underline-offset:3px">底線+意見</span></button>
-      <button class="tool-btn t-note" id="tool-note"      onclick="setMode('note')">📌 貼注</button>
-      <div class="zoom-controls">
-        <button class="nav-btn" onclick="changeZoom(-.15)">－</button>
+      <div class="tool-group" title="導覽">
+        <button class="nav-btn" id="sidebar-btn" onclick="toggleSidebar()" title="縮圖/目錄側欄">☰</button>
+        <button class="nav-btn" id="prev-btn" onclick="changePage(-1)" disabled>◀</button>
+        <input id="page-input" type="number" min="1" value="1" title="輸入頁碼跳頁" disabled>
+        <span class="page-info" id="page-info">/ —</span>
+        <button class="nav-btn" id="next-btn" onclick="changePage(1)" disabled>▶</button>
+        <button class="nav-btn" id="right-toggle" onclick="document.body.classList.toggle('right-hidden')" title="意見面板">💬</button>
+      </div>
+      <div class="tool-group" title="標註工具">
+        <span class="tool-label">工具</span>
+        <button class="tool-btn active" id="tool-none"      onclick="setMode('none')">🚫 關閉</button>
+        <button class="tool-btn"        id="tool-select"    onclick="setMode('select')">𝐓 選取</button>
+        <button class="tool-btn t-ul"   id="tool-underline" onclick="setMode('underline')"><span style="text-decoration:underline;text-underline-offset:3px">底線+意見</span></button>
+        <button class="tool-btn t-note" id="tool-note"      onclick="setMode('note')">📌 貼注</button>
+      </div>
+      <div class="tool-group" title="全文搜尋">
+        <input id="search-input" type="search" placeholder="🔍 全文搜尋 (Ctrl+F)" disabled>
+        <span id="search-count"></span>
+        <button class="nav-btn" id="search-prev" onclick="stepSearch(-1)" title="上一筆 (Shift+Enter)" disabled>▲</button>
+        <button class="nav-btn" id="search-next" onclick="stepSearch(1)" title="下一筆 (Enter)" disabled>▼</button>
+      </div>
+      <div class="tool-group zoom-controls" title="檢視縮放（Ctrl+滾輪）">
+        <button class="nav-btn" onclick="changeZoom(-.15)" title="縮小 (-)">－</button>
         <span class="zoom-label" id="zoom-label">140%</span>
-        <button class="nav-btn" onclick="changeZoom(.15)">＋</button>
+        <button class="nav-btn" onclick="changeZoom(.15)" title="放大 (+)">＋</button>
+        <button class="tool-btn" onclick="fitWidth()" title="適應寬度 (W)">適寬</button>
+        <button class="tool-btn" onclick="fitPage()" title="適應整頁 (0)">整頁</button>
       </div>
     </div>
     <div class="pdf-viewport" id="pdf-viewport">
       <div class="drop-zone" id="drop-zone" onclick="document.getElementById('fi').click()">
         <div class="icon">📄</div>
         <p>點擊或拖曳 PDF 至此</p>
-        <small>支援 .pdf 格式</small>
+        <div class="steps">
+          <div class="step"><span class="step-num">1</span><div><b>開啟 PDF</b><small>點擊、拖放到視窗任一處，或從「文件清單」開啟</small></div></div>
+          <div class="step"><span class="step-num">2</span><div><b>選取文字加意見</b><small>底線＋意見、📌 貼注，或在右側寫本頁整體意見</small></div></div>
+          <div class="step"><span class="step-num">3</span><div><b>匯出成果</b><small>另存標註 PDF 或匯出 CSV；意見會自動存檔</small></div></div>
+        </div>
+        <small>支援 .pdf 格式・按 ? 查看快捷鍵</small>
       </div>
       <div id="pdf-container" style="display:none">
         <canvas id="pdf-canvas"></canvas>
         <svg id="hl-layer"></svg>
         <div id="txt-layer" class="m-none"></div>
+        <div id="search-layer"></div>
         <div id="ann-layer"></div>
         <div id="note-ghost"></div>
       </div>
@@ -283,12 +439,23 @@ input[type=file]{display:none}
       <div class="sec-title">頁面審查意見</div>
       <div class="page-badge">第 <span class="num" id="cur-page-badge">—</span> 頁</div>
       <textarea class="rp-ta" id="rp-ta" placeholder="輸入本頁整體審查意見… (Ctrl+Enter 送出)" disabled></textarea>
+      <div class="rp-cat-row"><span>分類</span>
+        <select id="rp-category"><option>一般</option><option>重要</option><option>疑問</option><option>修正建議</option></select>
+      </div>
       <button class="add-btn" id="add-btn" onclick="addPageComment()" disabled>＋ 新增意見</button>
     </div>
     <div class="rp-list">
       <div class="rp-list-hd">
         <span class="sec-title" style="margin-bottom:0">所有標記列表</span>
         <span class="cnt-badge" id="cnt-badge">0</span>
+      </div>
+      <div class="rp-filters">
+        <select id="filter-status" onchange="renderList()" title="依狀態篩選">
+          <option value="">全部狀態</option><option value="pending">待處理</option><option value="replied">已回覆</option>
+        </select>
+        <select id="filter-category" onchange="renderList()" title="依分類篩選">
+          <option value="">全部分類</option><option>一般</option><option>重要</option><option>疑問</option><option>修正建議</option>
+        </select>
       </div>
       <div class="rp-scroll" id="rp-scroll">
         <div class="empty-st" id="empty-st">尚無標記<br><small>開啟 PDF 後即可新增意見</small></div>
@@ -311,6 +478,26 @@ input[type=file]{display:none}
     <div class="doc-list" id="doc-list"><div class="doc-empty">載入中…</div></div>
   </div>
 </div>
+
+<div id="help-modal">
+  <div class="help-box">
+    <h2>⌨ 快捷鍵說明</h2>
+    <table>
+      <tr><td><kbd>←</kbd> / <kbd>→</kbd>、<kbd>PgUp</kbd>/<kbd>PgDn</kbd></td><td>上一頁 / 下一頁</td></tr>
+      <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>第一頁 / 最後一頁</td></tr>
+      <tr><td><kbd>+</kbd> / <kbd>-</kbd>、<kbd>Ctrl</kbd>+滾輪</td><td>放大 / 縮小</td></tr>
+      <tr><td><kbd>W</kbd> / <kbd>0</kbd></td><td>適應寬度 / 適應整頁</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>F</kbd></td><td>全文搜尋（Enter 下一筆、Shift+Enter 上一筆）</td></tr>
+      <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>關閉 / 選取 / 底線+意見 / 貼注工具</td></tr>
+      <tr><td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td><td>送出本頁整體意見</td></tr>
+      <tr><td><kbd>D</kbd></td><td>深色 / 淺色模式切換</td></tr>
+      <tr><td><kbd>?</kbd> / <kbd>Esc</kbd></td><td>開啟本說明 / 關閉面板並取消工具</td></tr>
+    </table>
+    <button class="help-close" onclick="closeHelp()">關閉</button>
+  </div>
+</div>
+
+<div id="drop-overlay"><div class="drop-box">📄 放開以開啟 PDF</div></div>
 
 <div id="sel-tip">
   <button class="tip-copy" onclick="copySel()">📋 複製</button>
@@ -349,8 +536,25 @@ let backendOk=false, currentDocId=null, saveTimer=null;
    DRAG & DROP
 ═══════════════════════════════════════ */
 const vpEl=document.getElementById('pdf-viewport');
-vpEl.addEventListener('dragover',e=>e.preventDefault());
-vpEl.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.type==='application/pdf')loadFile(f)});
+let dragDepth=0;
+window.addEventListener('dragenter',e=>{e.preventDefault();dragDepth++;document.getElementById('drop-overlay').classList.add('show')});
+window.addEventListener('dragleave',e=>{dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)document.getElementById('drop-overlay').classList.remove('show')});
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>{
+  e.preventDefault();dragDepth=0;
+  document.getElementById('drop-overlay').classList.remove('show');
+  const f=e.dataTransfer.files[0];
+  if(f&&(f.type==='application/pdf'||/\.pdf$/i.test(f.name)))loadFile(f);
+  else if(f)toast('請拖放 PDF 檔案');
+});
+let wheelTimer=null,wheelDelta=0;
+vpEl.addEventListener('wheel',e=>{
+  if(!e.ctrlKey||!pdfDoc)return;
+  e.preventDefault();
+  wheelDelta+=e.deltaY<0?.1:-.1;
+  clearTimeout(wheelTimer);
+  wheelTimer=setTimeout(()=>{changeZoom(wheelDelta);wheelDelta=0},80);
+},{passive:false});
 
 /* ═══════════════════════════════════════
    LOAD PDF
@@ -385,20 +589,23 @@ async function loadBytes(ab,name,restored){
   pdfDoc=await pdfjsLib.getDocument({data:ab.slice(0)}).promise;
   totalPages=pdfDoc.numPages; curPage=1;
   items=(restored&&Array.isArray(restored.items))?restored.items:[];
-  items.forEach(it=>{it.saved=true;delete it.pxRects});
+  items.forEach(it=>{it.saved=true;delete it.pxRects;normalizeItem(it)});
   items.sort(sortItems);
   idCtr=items.reduce((m,it)=>Math.max(m,it.id||0),0)+1;
   if(restored&&restored.idCtr)idCtr=Math.max(idCtr,restored.idCtr);
 
   document.getElementById('drop-zone').style.display='none';
   document.getElementById('pdf-container').style.display='inline-block';
-  ['prev-btn','next-btn'].forEach(id=>document.getElementById(id).disabled=false);
+  ['prev-btn','next-btn','page-input','search-input','search-prev','search-next'].forEach(id=>document.getElementById(id).disabled=false);
   document.getElementById('rp-ta').disabled=false;
   document.getElementById('add-btn').disabled=false;
   document.getElementById('st-file').textContent=name;
   document.getElementById('st-pages').textContent=totalPages;
+  resetSearch();
   await renderPage(curPage);
   updateAll();
+  buildSidebar();
+  buildSearchIndex();
 }
 
 /* ═══════════════════════════════════════
@@ -529,7 +736,11 @@ async function renderPage(num){
   redrawUnderlines(num);
   redrawCallouts(num);
 
-  document.getElementById('page-info').textContent=`${num} / ${totalPages}`;
+  document.getElementById('page-info').textContent=`/ ${totalPages}`;
+  document.getElementById('page-input').value=num;
+  document.getElementById('page-input').max=totalPages;
+  updateThumbActive();
+  drawSearchHighlight(false);
   document.getElementById('cur-page-badge').textContent=num;
   document.getElementById('prev-btn').disabled=num<=1;
   document.getElementById('next-btn').disabled=num>=totalPages;
@@ -648,7 +859,7 @@ function underlineSel(){
 
   const id=idCtr++;
   const time=nowStr();
-  items.push({id,page:curPage,type:'underline',text:'',time,selText,pctRects,anchorXPct,anchorYPct,saved:false});
+  items.push({id,page:curPage,type:'underline',text:'',time,selText,pctRects,anchorXPct,anchorYPct,saved:false,status:'pending',category:'一般'});
   items.sort(sortItems);
 
   redrawUnderlines(curPage);
@@ -740,21 +951,26 @@ function buildCallout(it){
       <div class="ann-edit-wrap">
         ${it.type==='underline'&&it.selText?`<div style="font-size:10px;color:#c0392b;padding:0 0 4px;border-bottom:1px solid #fcc;margin-bottom:5px;word-break:break-all">「${esc(it.selText.slice(0,60))}${it.selText.length>60?'…':''}」</div>`:''}
         <textarea class="ann-ta" id="ann-ta-${it.id}" placeholder="輸入審查意見…" rows="3">${esc(it.text||'')}</textarea>
+        <div class="ann-meta-row">
+          <select id="ann-cat-${it.id}" title="分類">${catOptions(it.category)}</select>
+          <select id="ann-status-${it.id}" title="狀態"><option value="pending"${it.status!=='replied'?' selected':''}>待處理</option><option value="replied"${it.status==='replied'?' selected':''}>已回覆</option></select>
+        </div>
         <button class="ann-save" onclick="saveCallout(${it.id})">✓ 儲存意見</button>
       </div>`;
-    al.appendChild(box);
+    al.appendChild(box); enableDrag(box,it);
     setTimeout(()=>{const ta=document.getElementById('ann-ta-'+it.id);if(ta)ta.focus()},30);
   }else{
     box.innerHTML=`
       <div class="ann-header">
-        <span class="ann-label">${typeLabel}</span>
+        <span class="ann-label">${typeLabel}・${esc(it.category||'一般')}・${it.status==='replied'?'已回覆':'待處理'}</span>
         <button class="ann-del" onclick="deleteItem(${it.id})" title="刪除">✕</button>
       </div>
       <div class="ann-body">${it.type==='underline'&&it.selText?`<span style="color:#c0392b;font-size:10px">「${esc(it.selText.slice(0,50))}${it.selText.length>50?'…':''}」</span>\n`:''}${esc(it.text)}</div>
       <div style="padding:0 7px 5px;display:flex;gap:4px">
         <button class="ann-save" style="background:#555" onclick="editCallout(${it.id})">✏️ 編輯</button>
+        <button class="ann-save" style="background:${it.status==='replied'?'#2e7d32':'#b8860b'}" onclick="toggleStatus(${it.id})" title="切換處理狀態">${it.status==='replied'?'↩ 待處理':'✓ 已回覆'}</button>
       </div>`;
-    al.appendChild(box);
+    al.appendChild(box); enableDrag(box,it);
   }
 }
 
@@ -770,6 +986,9 @@ function saveCallout(id){
   const txt=ta?ta.value.trim():'';
   if(!txt){toast('請輸入審查意見內容');if(ta)ta.focus();return}
   it.text=txt; it.saved=true;
+  const catEl=document.getElementById('ann-cat-'+id), stEl=document.getElementById('ann-status-'+id);
+  if(catEl)it.category=catEl.value;
+  if(stEl)it.status=stEl.value;
   redrawCallouts(curPage);
   updateAll();
   toast('意見已儲存 ✓');
@@ -804,7 +1023,7 @@ annLayer.addEventListener('click',e=>{
 
 function placeNote(xPct,yPct){
   const id=idCtr++;
-  items.push({id,page:curPage,type:'note',text:'',time:nowStr(),xPct,yPct,saved:false});
+  items.push({id,page:curPage,type:'note',text:'',time:nowStr(),xPct,yPct,saved:false,status:'pending',category:'一般'});
   items.sort(sortItems);
   redrawCallouts(curPage);
   updateAll();
@@ -819,7 +1038,7 @@ function addPageComment(){
   const id=idCtr++;
   // anchor to top-right area of page
   const xPct=0.85, yPct=0.05+0.04*(items.filter(it=>it.page===curPage&&it.type==='comment').length);
-  items.push({id,page:curPage,type:'comment',text:txt,time:nowStr(),xPct,yPct,saved:true});
+  items.push({id,page:curPage,type:'comment',text:txt,time:nowStr(),xPct,yPct,saved:true,status:'pending',category:document.getElementById('rp-category').value});
   items.sort(sortItems);
   document.getElementById('rp-ta').value='';
   redrawCallouts(curPage);
@@ -836,7 +1055,7 @@ function deleteItem(id){
   updateAll();
 }
 
-function gotoPage(p){if(pdfDoc){curPage=p;renderPage(p)}}
+function gotoPage(p){if(pdfDoc&&p>=1&&p<=totalPages){curPage=p;return renderPage(p)}return Promise.resolve()}
 
 /* ═══════════════════════════════════════
    RIGHT-PANEL LIST
@@ -846,25 +1065,39 @@ function renderList(){
   const empty=document.getElementById('empty-st');
   scroll.querySelectorAll('.ann-card').forEach(el=>el.remove());
   const saved=items.filter(it=>it.saved&&it.text);
-  if(!saved.length){empty.style.display='block';document.getElementById('cnt-badge').textContent='0';return}
+  const fStatus=document.getElementById('filter-status').value;
+  const fCat=document.getElementById('filter-category').value;
+  const shown=saved.filter(it=>(!fStatus||it.status===fStatus)&&(!fCat||it.category===fCat));
+  document.getElementById('cnt-badge').textContent=
+    (fStatus||fCat)?`${shown.length}/${saved.length}`:String(saved.length);
+  if(!shown.length){
+    empty.style.display='block';
+    empty.innerHTML=saved.length
+      ?'無符合篩選的意見<br><small>調整上方狀態／分類篩選</small>'
+      :'尚無標記<br><small>開啟 PDF 後即可新增意見</small>';
+    return;
+  }
   empty.style.display='none';
-  saved.forEach(it=>{
+  shown.forEach(it=>{
     const tagMap={comment:'<span class="t-tag tt-comment">意見</span>',underline:'<span class="t-tag tt-ul">底線</span>',note:'<span class="t-tag tt-note">貼注</span>'};
     const preview=it.type==='underline'&&it.selText?`「${it.selText.slice(0,20)}…」\n${it.text}`:it.text;
-    const card=document.createElement('div'); card.className='ann-card';
+    const card=document.createElement('div');
+    card.className='ann-card'+(it.status==='replied'?' replied':'');
+    card.title='點選跳至該頁並高亮';
+    card.onclick=()=>gotoItem(it.id);
     card.innerHTML=`<div class="ann-card-hd">
-      <div class="ann-card-pg"><span class="lbl">P</span><span class="pg-num">${String(it.page).padStart(2,'0')}</span>${tagMap[it.type]||''}</div>
+      <div class="ann-card-pg"><span class="lbl">P</span><span class="pg-num">${String(it.page).padStart(2,'0')}</span>${tagMap[it.type]||''}<span class="cat-badge">${esc(it.category||'一般')}</span><span class="st-badge ${it.status==='replied'?'st-replied':'st-pending'}">${it.status==='replied'?'已回覆':'待處理'}</span></div>
       <span class="ann-card-meta">${it.time}</span></div>
       <div class="ann-card-body">
         <div class="ann-card-txt">${esc(preview)}</div>
         <div class="card-actions">
-          <button class="ic-btn go" title="跳至該頁" onclick="gotoPage(${it.page})">⇒</button>
-          <button class="ic-btn" title="刪除" onclick="deleteItem(${it.id})">✕</button>
+          <button class="ic-btn go" title="跳至該頁並高亮" onclick="event.stopPropagation();gotoItem(${it.id})">⇒</button>
+          <button class="ic-btn" title="切換待處理／已回覆" onclick="event.stopPropagation();toggleStatus(${it.id})">${it.status==='replied'?'↩':'✓'}</button>
+          <button class="ic-btn" title="刪除" onclick="event.stopPropagation();deleteItem(${it.id})">✕</button>
         </div>
       </div>`;
     scroll.appendChild(card);
   });
-  document.getElementById('cnt-badge').textContent=saved.length;
 }
 
 /* ═══════════════════════════════════════
@@ -872,7 +1105,7 @@ function renderList(){
 ═══════════════════════════════════════ */
 function changePage(d){const n=curPage+d;if(n>=1&&n<=totalPages){curPage=n;renderPage(n)}}
 function changeZoom(d){
-  scale=Math.max(.5,Math.min(3,scale+d));
+  scale=Math.max(.3,Math.min(4,scale+d));
   document.getElementById('zoom-label').textContent=Math.round(scale*100)+'%';
   if(pdfDoc)renderPage(curPage);
 }
@@ -1291,10 +1524,10 @@ function exportCSV(){
   const typeMap={comment:'審查意見',underline:'底線標記',note:'貼注'};
   const rows=saved.map(it=>{
     const txt=it.type==='underline'&&it.selText?`「${it.selText}」${it.text}`:it.text;
-    return `${it.page},${typeMap[it.type]||''},"${txt.replace(/"/g,'""')}"`;
+    return `${it.page},${typeMap[it.type]||''},${it.category||'一般'},${it.status==='replied'?'已回覆':'待處理'},"${txt.replace(/"/g,'""')}"`;
   }).join('\n');
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([BOM+'頁碼,類型,內容\n'+rows],{type:'text/csv;charset=utf-8;'}));
+  a.href=URL.createObjectURL(new Blob([BOM+'頁碼,類型,分類,狀態,內容\n'+rows],{type:'text/csv;charset=utf-8;'}));
   a.download=`審查意見_${new Date().toLocaleDateString('zh-TW').replace(/\//g,'-')}.csv`;
   a.click();
 }
@@ -1321,19 +1554,361 @@ function toast(msg){
   clearTimeout(toastTmr); toastTmr=setTimeout(()=>t.classList.remove('show'),2400);
 }
 
+
+/* ═══════════════════════════════════════
+   2026-12-24 改版新增：分類/狀態、側欄、搜尋、適寬/整頁、深色、說明
+   參考 react-pdf-highlighter / Stirling-PDF / PDF.js viewer
+═══════════════════════════════════════ */
+const CATEGORIES=['一般','重要','疑問','修正建議'];
+function normalizeItem(it){
+  if(it.status!=='replied')it.status='pending';
+  if(!CATEGORIES.includes(it.category))it.category='一般';
+  return it;
+}
+function catOptions(cur){
+  return CATEGORIES.map(c=>`<option${c===cur?' selected':''}>${c}</option>`).join('');
+}
+function toggleStatus(id){
+  const it=items.find(x=>x.id===id); if(!it)return;
+  it.status=it.status==='replied'?'pending':'replied';
+  redrawCallouts(curPage);
+  updateAll();
+  toast(it.status==='replied'?'已標記為已回覆 ✓':'已標記為待處理');
+}
+
+/* ── 深色模式（localStorage 記憶） ── */
+function updateThemeBtn(){
+  const dark=document.documentElement.classList.contains('dark');
+  document.getElementById('theme-btn').textContent=dark?'☀️ 淺色':'🌙 深色';
+}
+function toggleTheme(){
+  const dark=document.documentElement.classList.toggle('dark');
+  try{localStorage.setItem('pdf-reviewer-theme',dark?'dark':'light')}catch(e){}
+  updateThemeBtn();
+}
+updateThemeBtn();
+
+/* ── 快捷鍵說明 ── */
+function openHelp(){document.getElementById('help-modal').classList.add('show')}
+function closeHelp(){document.getElementById('help-modal').classList.remove('show')}
+document.getElementById('help-modal').addEventListener('click',e=>{
+  if(e.target.id==='help-modal')closeHelp();
+});
+
+/* ── 左側欄（縮圖/目錄） ── */
+function toggleSidebar(){document.body.classList.toggle('sidebar-hidden')}
+function switchTab(tab){
+  ['thumbs','outline'].forEach(t=>{
+    document.getElementById('tab-'+t).classList.toggle('active',t===tab);
+    document.getElementById('pane-'+t).style.display=t===tab?'block':'none';
+  });
+}
+if(window.innerWidth<=860)document.body.classList.add('sidebar-hidden');
+if(window.innerWidth<=640)document.body.classList.add('right-hidden');
+let lastWinW=window.innerWidth;
+window.addEventListener('resize',()=>{
+  if(lastWinW>860&&window.innerWidth<=860)document.body.classList.add('sidebar-hidden');
+  if(lastWinW>640&&window.innerWidth<=640)document.body.classList.add('right-hidden');
+  lastWinW=window.innerWidth;
+});
+
+let sidebarToken=0;
+function buildSidebar(){
+  const token=++sidebarToken;
+  renderThumbs(token);
+  renderOutline(token);
+}
+async function renderThumbs(token){
+  const pane=document.getElementById('pane-thumbs');
+  pane.innerHTML='';
+  const thumbs=[];
+  for(let n=1;n<=totalPages;n++){
+    const d=document.createElement('div');
+    d.className='thumb'+(n===curPage?' active':'');
+    d.dataset.page=n;
+    d.title='跳至第 '+n+' 頁';
+    d.innerHTML=`<canvas></canvas><div class="thumb-num">${n} / ${totalPages}</div>`;
+    d.onclick=()=>gotoPage(n);
+    pane.appendChild(d);
+    thumbs.push(d);
+  }
+  for(let n=1;n<=totalPages;n++){
+    if(token!==sidebarToken||!pdfDoc)return;
+    try{
+      const page=await pdfDoc.getPage(n);
+      const base=page.getViewport({scale:1});
+      const vp=page.getViewport({scale:132/base.width});
+      const canvas=thumbs[n-1].querySelector('canvas');
+      canvas.width=vp.width; canvas.height=vp.height;
+      await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+    }catch(e){/* 單頁縮圖失敗不影響檢視 */}
+  }
+}
+function updateThumbActive(){
+  document.querySelectorAll('.thumb').forEach(t=>{
+    const active=Number(t.dataset.page)===curPage;
+    t.classList.toggle('active',active);
+    if(active&&!document.body.classList.contains('sidebar-hidden'))
+      t.scrollIntoView({block:'nearest'});
+  });
+}
+async function renderOutline(token){
+  const pane=document.getElementById('pane-outline');
+  pane.innerHTML='<div class="lp-empty">載入目錄中…</div>';
+  let outline=null;
+  try{outline=await pdfDoc.getOutline()}catch(e){}
+  if(token!==sidebarToken)return;
+  if(!outline||!outline.length){
+    pane.innerHTML='<div class="lp-empty">此 PDF 無目錄書籤<br><small>可用左側縮圖跳頁</small></div>';
+    return;
+  }
+  pane.innerHTML='';
+  const build=(list,depth)=>{
+    const ul=document.createElement('ul');
+    ul.className='outline-list';
+    list.forEach(item=>{
+      const li=document.createElement('li');
+      const row=document.createElement('div');
+      row.className='outline-item';
+      row.style.paddingLeft=(7+depth*15)+'px';
+      row.textContent=item.title||'（未命名）';
+      row.title=item.title||'';
+      row.onclick=()=>gotoDest(item.dest);
+      li.appendChild(row);
+      if(item.items&&item.items.length)li.appendChild(build(item.items,depth+1));
+      ul.appendChild(li);
+    });
+    return ul;
+  };
+  pane.appendChild(build(outline,0));
+}
+async function gotoDest(dest){
+  try{
+    let d=dest;
+    if(typeof d==='string')d=await pdfDoc.getDestination(d);
+    if(d&&d[0]!=null){
+      const idx=typeof d[0]==='number'?d[0]:await pdfDoc.getPageIndex(d[0]);
+      gotoPage(idx+1);
+      return;
+    }
+    toast('此目錄項目無頁面連結');
+  }catch(e){toast('目錄跳頁失敗')}
+}
+
+/* ── 全文搜尋 ── */
+let searchIndex=[], searchHits=[], curHit=-1, searchToken=0;
+async function buildSearchIndex(){
+  const token=++searchToken;
+  searchIndex=[];
+  for(let n=1;n<=totalPages;n++){
+    if(token!==searchToken||!pdfDoc)return;
+    try{
+      const page=await pdfDoc.getPage(n);
+      const tc=await page.getTextContent();
+      let text=''; const entries=[];
+      tc.items.forEach(item=>{
+        if(typeof item.str!=='string')return;
+        const start=text.length;
+        text+=item.str;
+        entries.push({start,end:text.length,str:item.str,
+          transform:item.transform,width:item.width||0,height:item.height||0});
+        text+=' ';
+      });
+      searchIndex.push({page:n,text:text.toLowerCase(),entries});
+    }catch(e){searchIndex.push({page:n,text:'',entries:[]})}
+  }
+}
+function resetSearch(){
+  searchHits=[];curHit=-1;
+  const input=document.getElementById('search-input');
+  if(input)input.value='';
+  document.getElementById('search-count').textContent='';
+  const layer=document.getElementById('search-layer');
+  if(layer)layer.innerHTML='';
+}
+function doSearch(){
+  const q=document.getElementById('search-input').value.trim().toLowerCase();
+  searchHits=[];curHit=-1;
+  if(q){
+    searchIndex.forEach(pg=>{
+      let i=pg.text.indexOf(q);
+      while(i!==-1){
+        searchHits.push({page:pg.page,start:i,end:i+q.length});
+        i=pg.text.indexOf(q,i+Math.max(1,q.length));
+      }
+    });
+  }
+  updateSearchCount();
+  drawSearchHighlight(false);
+  return searchHits.length;
+}
+function updateSearchCount(){
+  const q=document.getElementById('search-input').value.trim();
+  const el=document.getElementById('search-count');
+  if(!q){el.textContent='';return}
+  el.textContent=searchHits.length
+    ?(curHit>=0?`${curHit+1}/${searchHits.length}`:`${searchHits.length} 筆`)
+    :'0 筆';
+}
+async function stepSearch(dir){
+  if(!pdfDoc)return;
+  if(!searchHits.length){
+    if(!doSearch()){toast('找不到符合文字');return}
+  }
+  curHit=(curHit+dir+searchHits.length)%searchHits.length;
+  updateSearchCount();
+  const hit=searchHits[curHit];
+  if(hit.page!==curPage)await gotoPage(hit.page);
+  drawSearchHighlight(true);
+}
+function drawSearchHighlight(scroll){
+  const layer=document.getElementById('search-layer');
+  if(!layer)return;
+  layer.innerHTML='';
+  if(!pdfDoc||!curVP||!searchHits.length)return;
+  layer.style.width=curVP.width+'px';
+  layer.style.height=curVP.height+'px';
+  const pg=searchIndex.find(p=>p.page===curPage);
+  if(!pg)return;
+  let currentEl=null;
+  searchHits.forEach((hit,idx)=>{
+    if(hit.page!==curPage)return;
+    pg.entries.forEach(en=>{
+      if(en.end<=hit.start||en.start>=hit.end||!en.str.length)return;
+      const tx=pdfjsLib.Util.transform(curVP.transform,en.transform);
+      const fs=Math.sqrt(tx[2]*tx[2]+tx[3]*tx[3])||12;
+      const fullW=en.width>0?en.width*curVP.scale:fs*en.str.length*0.6;
+      const charW=fullW/en.str.length;
+      const subStart=Math.max(hit.start,en.start)-en.start;
+      const subEnd=Math.min(hit.end,en.end)-en.start;
+      const div=document.createElement('div');
+      div.className='search-hl'+(idx===curHit?' current':'');
+      div.style.left=(tx[4]+subStart*charW)+'px';
+      div.style.top=(tx[5]-fs)+'px';
+      div.style.width=Math.max(4,(subEnd-subStart)*charW)+'px';
+      div.style.height=(fs*1.25)+'px';
+      layer.appendChild(div);
+      if(idx===curHit&&!currentEl)currentEl=div;
+    });
+  });
+  if(scroll&&currentEl){
+    const vr=vpEl.getBoundingClientRect(), br=currentEl.getBoundingClientRect();
+    vpEl.scrollTo({top:vpEl.scrollTop+(br.top-vr.top)-140,
+                   left:vpEl.scrollLeft+(br.left-vr.left)-200,behavior:'smooth'});
+  }
+}
+let searchDebounce=null;
+document.getElementById('search-input').addEventListener('input',()=>{
+  clearTimeout(searchDebounce);
+  searchDebounce=setTimeout(doSearch,250);
+});
+document.getElementById('search-input').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();stepSearch(e.shiftKey?-1:1)}
+  if(e.key==='Escape'){resetSearch();e.target.blur()}
+});
+
+/* ── 適應寬度 / 整頁 ── */
+function setScale(s){
+  scale=clamp(s,.3,4);
+  document.getElementById('zoom-label').textContent=Math.round(scale*100)+'%';
+  if(pdfDoc)renderPage(curPage);
+}
+async function fitWidth(){
+  if(!pdfDoc)return;
+  const page=await pdfDoc.getPage(curPage);
+  const base=page.getViewport({scale:1});
+  setScale((vpEl.clientWidth-48)/base.width);
+}
+async function fitPage(){
+  if(!pdfDoc)return;
+  const page=await pdfDoc.getPage(curPage);
+  const base=page.getViewport({scale:1});
+  setScale(Math.min((vpEl.clientWidth-48)/base.width,(vpEl.clientHeight-48)/base.height));
+}
+
+/* ── 意見總覽跳頁高亮 ── */
+async function gotoItem(id){
+  const it=items.find(x=>x.id===id); if(!it)return;
+  await gotoPage(it.page);
+  const box=document.querySelector(`.ann-callout[data-id="${id}"]`);
+  if(!box)return;
+  box.classList.remove('flash');
+  void box.offsetWidth;
+  box.classList.add('flash');
+  const vr=vpEl.getBoundingClientRect(), br=box.getBoundingClientRect();
+  vpEl.scrollTo({top:vpEl.scrollTop+(br.top-vr.top)-140,
+                 left:vpEl.scrollLeft+(br.left-vr.left)-200,behavior:'smooth'});
+}
+
+/* ── 貼注/頁面意見拖曳移動 ── */
+function enableDrag(box,it){
+  if(it.type==='underline')return;
+  const header=box.querySelector('.ann-header');
+  if(!header)return;
+  header.style.cursor='move';
+  header.title='拖曳移動';
+  header.addEventListener('pointerdown',e=>{
+    if(e.target.closest('button,select,textarea'))return;
+    e.preventDefault();
+    const startX=e.clientX,startY=e.clientY;
+    const origL=parseFloat(box.style.left)||0, origT=parseFloat(box.style.top)||0;
+    const move=ev=>{
+      box.style.left=clamp(origL+ev.clientX-startX,2,Math.max(2,curVP.width-60))+'px';
+      box.style.top=clamp(origT+ev.clientY-startY,2,Math.max(2,curVP.height-40))+'px';
+    };
+    const up=()=>{
+      document.removeEventListener('pointermove',move);
+      document.removeEventListener('pointerup',up);
+      it.xPct=clamp(((parseFloat(box.style.left)||0)-10)/curVP.width,0,1);
+      it.yPct=clamp(((parseFloat(box.style.top)||0)+20)/curVP.height,0,1);
+      scheduleSave();
+    };
+    document.addEventListener('pointermove',move);
+    document.addEventListener('pointerup',up);
+  });
+}
+
+/* ── 頁碼輸入跳頁 ── */
+document.getElementById('page-input').addEventListener('change',e=>{
+  const n=parseInt(e.target.value,10);
+  if(n>=1&&n<=totalPages)gotoPage(n);
+  else e.target.value=curPage;
+});
+document.getElementById('page-input').addEventListener('keydown',e=>{
+  if(e.key==='Enter')e.target.blur();
+});
+
 /* ═══════════════════════════════════════
    KEYBOARD
 ═══════════════════════════════════════ */
 document.getElementById('rp-ta').addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='Enter')addPageComment()});
 document.addEventListener('keydown',e=>{
-  if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName))return;
-  if(e.key==='ArrowLeft')changePage(-1);
-  if(e.key==='ArrowRight')changePage(1);
-  if(e.key==='1')setMode('none');
-  if(e.key==='2')setMode('select');
-  if(e.key==='3')setMode('underline');
-  if(e.key==='4')setMode('note');
-  if(e.key==='Escape'){setMode('none');hideProgress()}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='f'){
+    e.preventDefault();
+    const si=document.getElementById('search-input');
+    if(!si.disabled){si.focus();si.select()}
+    return;
+  }
+  const tag=document.activeElement&&document.activeElement.tagName;
+  if(['INPUT','TEXTAREA','SELECT'].includes(tag)){
+    if(e.key==='Escape')document.activeElement.blur();
+    return;
+  }
+  if(e.key==='?'||(e.key==='/'&&e.shiftKey)){openHelp();return}
+  if(e.key==='Escape'){closeHelp();closeDocList();setMode('none');hideProgress();return}
+  if(e.key==='ArrowLeft'||e.key==='PageUp')changePage(-1);
+  else if(e.key==='ArrowRight'||e.key==='PageDown')changePage(1);
+  else if(e.key==='Home')gotoPage(1);
+  else if(e.key==='End')gotoPage(totalPages);
+  else if(e.key==='1')setMode('none');
+  else if(e.key==='2')setMode('select');
+  else if(e.key==='3')setMode('underline');
+  else if(e.key==='4')setMode('note');
+  else if(e.key==='+'||e.key==='=')changeZoom(.15);
+  else if(e.key==='-'||e.key==='_')changeZoom(-.15);
+  else if(e.key==='0')fitPage();
+  else if(e.key.toLowerCase()==='w')fitWidth();
+  else if(e.key.toLowerCase()==='d')toggleTheme();
 });
 </script>
 </body>
