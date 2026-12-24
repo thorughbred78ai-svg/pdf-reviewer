@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PDF 審查意見系統</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root{
+  --ink:#1a1410;--paper:#f5f0e8;--paper-dark:#ece5d5;
+  --red-seal:#c0392b;--gold:#b8860b;--gold-light:#d4a017;
+  --border:#8b7355;--border-light:#c4a882;
+  --shadow:rgba(26,20,16,.15);--panel-bg:#faf7f2;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Serif TC',serif;background:var(--paper);color:var(--ink);height:100vh;overflow:hidden;display:flex;flex-direction:column}
+
+/* Header */
+header{background:var(--ink);color:var(--paper);padding:0 20px;height:54px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid var(--gold);flex-shrink:0;z-index:20}
+.header-title{display:flex;align-items:center;gap:10px}
+.header-dev{display:flex;flex-direction:column;justify-content:center;gap:2px;padding-left:14px;border-left:1px solid rgba(184,134,11,.35);margin-left:4px}
+.header-dev span{font-size:10px;color:rgba(245,240,232,.6);letter-spacing:.5px;white-space:nowrap;font-family:'JetBrains Mono',monospace}
+.seal{width:30px;height:30px;border:2px solid var(--red-seal);border-radius:4px;display:flex;align-items:center;justify-content:center;color:var(--red-seal);font-size:13px;font-weight:700}
+header h1{font-size:16px;font-weight:700;letter-spacing:2px}
+.header-actions{display:flex;gap:7px}
+.btn{padding:6px 13px;border:1.5px solid;border-radius:3px;cursor:pointer;font-family:'Noto Serif TC',serif;font-size:12px;font-weight:600;letter-spacing:1px;transition:all .18s;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.btn-open{background:transparent;border-color:var(--gold);color:var(--gold)}
+.btn-open:hover{background:var(--gold);color:var(--ink)}
+.btn-save{background:#2e7d32;border-color:#2e7d32;color:#fff}
+.btn-save:hover{background:#1b5e20}
+.btn-save:disabled,.btn-export:disabled{opacity:.4;cursor:not-allowed}
+.btn-export{background:var(--red-seal);border-color:var(--red-seal);color:#fff}
+.btn-export:hover{background:#a93226}
+
+/* Layout */
+.main{display:flex;flex:1;overflow:hidden}
+
+/* PDF Panel */
+.pdf-panel{flex:1;display:flex;flex-direction:column;background:#e8e0d0;border-right:2px solid var(--border);overflow:hidden;min-width:0}
+.pdf-toolbar{background:var(--paper-dark);border-bottom:1.5px solid var(--border-light);padding:7px 14px;display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap}
+.nav-btn{width:28px;height:28px;border:1.5px solid var(--border);background:var(--paper);border-radius:3px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;transition:all .15s;color:var(--ink)}
+.nav-btn:hover:not(:disabled){background:var(--ink);color:var(--paper)}
+.nav-btn:disabled{opacity:.35;cursor:not-allowed}
+.page-info{font-size:12px;letter-spacing:1px;min-width:68px;text-align:center}
+.toolbar-sep{width:1px;height:22px;background:var(--border-light);margin:0 2px}
+.tool-label{font-size:11px;color:var(--border);letter-spacing:1px;white-space:nowrap}
+.tool-btn{padding:4px 10px;border:1.5px solid var(--border-light);background:var(--paper);border-radius:3px;cursor:pointer;font-family:'Noto Serif TC',serif;font-size:11px;font-weight:600;letter-spacing:1px;transition:all .15s;color:var(--border);white-space:nowrap}
+.tool-btn:hover{border-color:var(--gold);color:var(--gold)}
+.tool-btn.active{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.tool-btn.active.t-ul{background:var(--red-seal);border-color:var(--red-seal)}
+.tool-btn.active.t-note{background:#7b1fa2;border-color:#7b1fa2}
+.zoom-controls{display:flex;align-items:center;gap:5px;margin-left:auto}
+.zoom-label{font-size:12px;font-family:'JetBrains Mono',monospace;min-width:40px;text-align:center;color:var(--gold)}
+
+/* Viewport */
+.pdf-viewport{flex:1;overflow:auto;display:flex;align-items:flex-start;justify-content:center;padding:20px;background:#d0c8b8}
+.pdf-viewport::-webkit-scrollbar{width:8px;height:8px}
+.pdf-viewport::-webkit-scrollbar-track{background:#c0b8a8}
+.pdf-viewport::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.drop-zone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--border);cursor:pointer;min-height:280px;min-width:280px}
+.drop-zone .icon{font-size:46px;opacity:.5}
+.drop-zone p{font-size:14px;letter-spacing:2px}
+.drop-zone small{font-size:12px;opacity:.7}
+
+/* PDF Container: stacked layers */
+#pdf-container{position:relative;display:inline-block;flex-shrink:0;box-shadow:4px 4px 20px rgba(0,0,0,.35),0 0 0 1px rgba(0,0,0,.1)}
+#pdf-canvas{display:block;background:#fff}
+
+/* SVG underline layer */
+#hl-layer{position:absolute;top:0;left:0;pointer-events:none;z-index:3;overflow:visible}
+
+/* Text selection layer */
+#txt-layer{position:absolute;top:0;left:0;z-index:2;overflow:hidden;line-height:1}
+#txt-layer.m-select{cursor:text}
+#txt-layer.m-underline{cursor:crosshair}
+#txt-layer.m-note{pointer-events:none}
+#txt-layer.m-none{pointer-events:none}
+#txt-layer span{color:transparent;position:absolute;white-space:pre;transform-origin:0% 0%;cursor:inherit;pointer-events:all}
+#txt-layer span::selection{background:rgba(184,134,11,.32);color:transparent}
+
+/* Annotation display layer — callout boxes shown directly on PDF */
+#ann-layer{position:absolute;top:0;left:0;z-index:5;pointer-events:none;overflow:visible}
+#ann-layer.m-note{pointer-events:all;cursor:crosshair}
+
+/* ── Callout box (inline annotation on PDF) ── */
+.ann-callout{
+  position:absolute;
+  pointer-events:all;
+  min-width:140px;max-width:200px;
+  background:#fffde7;
+  border:1.5px solid #f9a825;
+  border-radius:3px 6px 6px 6px;
+  padding:0;
+  font-size:11px;
+  box-shadow:2px 3px 10px rgba(0,0,0,.22);
+  z-index:6;
+  animation:popIn .18s ease-out;
+}
+@keyframes popIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:scale(1)}}
+/* triangle pointer */
+.ann-callout::before{
+  content:'';position:absolute;left:-8px;top:8px;
+  border:4px solid transparent;
+  border-right-color:#f9a825;
+}
+.ann-callout.type-ul{background:#fff5f5;border-color:#e74c3c}
+.ann-callout.type-ul::before{border-right-color:#e74c3c}
+.ann-callout.type-note{background:#f3e5f5;border-color:#ab47bc}
+.ann-callout.type-note::before{border-right-color:#ab47bc}
+.ann-callout.type-comment{background:#e8f5e9;border-color:#43a047}
+.ann-callout.type-comment::before{border-right-color:#43a047}
+
+.ann-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:4px 7px 3px;
+  border-bottom:1px solid rgba(0,0,0,.08);
+  gap:6px;
+}
+.ann-label{font-size:9px;font-weight:700;letter-spacing:1px;opacity:.7;white-space:nowrap}
+.ann-del{width:14px;height:14px;border:none;background:transparent;cursor:pointer;color:#aaa;font-size:11px;display:flex;align-items:center;justify-content:center;border-radius:2px;flex-shrink:0}
+.ann-del:hover{color:var(--red-seal);background:#fee}
+.ann-body{padding:5px 7px 6px;color:var(--ink);line-height:1.55;font-size:11px;white-space:pre-wrap;word-break:break-all}
+
+/* Edit textarea inside callout */
+.ann-edit-wrap{padding:5px 7px 6px}
+.ann-ta{width:100%;min-height:52px;border:1px solid #f9a825;border-radius:2px;padding:4px 5px;font-family:'Noto Serif TC',serif;font-size:11px;line-height:1.55;color:var(--ink);background:#fffff5;resize:none;outline:none}
+.ann-ta:focus{border-color:#e65100}
+.ann-save{width:100%;margin-top:4px;padding:3px;background:#e65100;color:#fff;border:none;border-radius:2px;font-family:'Noto Serif TC',serif;font-size:10px;font-weight:700;letter-spacing:1px;cursor:pointer}
+.ann-save:hover{background:#bf360c}
+
+/* Note placement ghost */
+#note-ghost{position:absolute;width:20px;height:20px;border:2px dashed #ab47bc;border-radius:50%;background:rgba(171,71,188,.2);pointer-events:none;display:none;z-index:10;transform:translate(-50%,-50%)}
+
+/* Selection tooltip */
+#sel-tip{position:fixed;z-index:1000;background:var(--ink);border:1px solid var(--gold);border-radius:4px;padding:4px;display:none;gap:4px;box-shadow:0 4px 16px rgba(0,0,0,.4)}
+#sel-tip button{padding:5px 10px;border:1px solid transparent;border-radius:3px;cursor:pointer;font-family:'Noto Serif TC',serif;font-size:12px;font-weight:600;letter-spacing:1px;white-space:nowrap;transition:all .15s}
+.tip-copy{background:transparent!important;color:var(--gold)!important;border-color:var(--gold)!important}
+.tip-copy:hover{background:var(--gold)!important;color:var(--ink)!important}
+.tip-ul{background:var(--red-seal)!important;color:#fff!important;border-color:var(--red-seal)!important}
+.tip-ul:hover{background:#a93226!important}
+
+/* Toast */
+#toast{position:fixed;bottom:34px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--ink);color:var(--gold-light);padding:7px 20px;border-radius:4px;font-size:13px;letter-spacing:2px;border:1px solid var(--gold);opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;z-index:9999}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Save progress */
+#save-overlay{position:fixed;inset:0;background:rgba(26,20,16,.7);z-index:5000;display:none;align-items:center;justify-content:center}
+#save-overlay.show{display:flex}
+.save-box{background:var(--paper);border:2px solid var(--gold);border-radius:6px;padding:28px 38px;text-align:center;font-size:14px;letter-spacing:2px}
+.save-icon{font-size:34px;margin-bottom:8px}
+.prog-wrap{width:190px;height:6px;background:#ddd;border-radius:3px;margin-top:10px;overflow:hidden}
+.prog-bar{height:100%;background:var(--gold);border-radius:3px;transition:width .2s}
+
+/* Right panel */
+.right-panel{width:340px;flex-shrink:0;display:flex;flex-direction:column;background:var(--panel-bg);overflow:hidden}
+.rp-input{padding:13px;border-bottom:2px solid var(--border-light);background:var(--paper);flex-shrink:0}
+.sec-title{font-size:10px;letter-spacing:3px;color:var(--gold);text-transform:uppercase;margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.sec-title::after{content:'';flex:1;height:1px;background:var(--gold-light);opacity:.4}
+.page-badge{display:inline-flex;align-items:center;gap:5px;background:var(--ink);color:var(--paper);padding:3px 9px;border-radius:2px;font-size:12px;letter-spacing:1px;margin-bottom:8px}
+.page-badge .num{color:var(--gold-light);font-family:'JetBrains Mono',monospace;font-weight:600}
+.rp-ta{width:100%;border:1.5px solid var(--border-light);border-radius:3px;padding:8px 10px;font-family:'Noto Serif TC',serif;font-size:13px;line-height:1.7;color:var(--ink);background:#fff;resize:vertical;min-height:76px;outline:none;transition:border-color .15s}
+.rp-ta:focus{border-color:var(--gold)}
+.rp-ta::placeholder{color:#b0a090;font-style:italic}
+.add-btn{width:100%;margin-top:8px;padding:7px;background:var(--ink);color:var(--paper);border:none;border-radius:3px;font-family:'Noto Serif TC',serif;font-size:13px;font-weight:600;letter-spacing:2px;cursor:pointer;transition:all .18s;display:flex;align-items:center;justify-content:center;gap:7px}
+.add-btn:hover{background:var(--red-seal)}
+.add-btn:disabled{opacity:.4;cursor:not-allowed}
+.rp-list{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.rp-list-hd{padding:9px 13px 8px;border-bottom:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--paper-dark)}
+.cnt-badge{background:var(--red-seal);color:#fff;font-size:11px;font-family:'JetBrains Mono',monospace;padding:2px 7px;border-radius:10px;font-weight:600}
+.rp-scroll{flex:1;overflow-y:auto;padding:7px 9px}
+.rp-scroll::-webkit-scrollbar{width:4px}
+.rp-scroll::-webkit-scrollbar-thumb{background:var(--border-light);border-radius:2px}
+.empty-st{padding:32px 14px;text-align:center;color:var(--border);font-size:12px;letter-spacing:1px;line-height:2;opacity:.7}
+.ann-card{background:#fff;border:1px solid var(--border-light);border-radius:4px;margin-bottom:6px;overflow:hidden;animation:slideIn .2s ease-out}
+@keyframes slideIn{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:none}}
+.ann-card:hover{box-shadow:2px 2px 8px var(--shadow)}
+.ann-card-hd{background:var(--paper-dark);padding:5px 9px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border-light)}
+.ann-card-pg{display:flex;align-items:center;gap:5px;font-size:11px;font-family:'JetBrains Mono',monospace;font-weight:600}
+.ann-card-pg .lbl{color:var(--border);font-size:10px;letter-spacing:1px}
+.ann-card-pg .pg-num{color:var(--red-seal);font-size:12px}
+.t-tag{font-size:9px;padding:1px 5px;border-radius:2px;font-weight:700;letter-spacing:1px}
+.tt-comment{background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7}
+.tt-ul{background:#fee;color:var(--red-seal);border:1px solid #fcc}
+.tt-note{background:#f3e5f5;color:#7b1fa2;border:1px solid #ce93d8}
+.ann-card-meta{font-size:10px;color:#aaa}
+.ann-card-body{padding:8px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:5px}
+.ann-card-txt{font-size:12px;line-height:1.6;color:var(--ink);flex:1;white-space:pre-wrap;word-break:break-all}
+.card-actions{display:flex;gap:3px;flex-shrink:0}
+.ic-btn{width:22px;height:22px;border:1px solid var(--border-light);background:transparent;border-radius:3px;cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;transition:all .15s;color:var(--border)}
+.ic-btn:hover{background:var(--red-seal);color:#fff;border-color:var(--red-seal)}
+.ic-btn.go:hover{background:var(--gold);border-color:var(--gold);color:#fff}
+
+/* Status */
+.statusbar{background:var(--ink);color:#888;font-size:11px;font-family:'JetBrains Mono',monospace;padding:3px 14px;letter-spacing:1px;flex-shrink:0;display:flex;gap:14px;align-items:center}
+.statusbar span{color:var(--gold-light)}
+.mode-pill{margin-left:auto;font-size:11px;padding:2px 8px;border-radius:2px;letter-spacing:1px}
+.mp-none{color:#666;border:1px solid #444}
+.mp-select{color:var(--gold-light);border:1px solid var(--gold)}
+.mp-underline{color:#ff9999;border:1px solid var(--red-seal)}
+.mp-note{color:#ce93d8;border:1px solid #ab47bc}
+
+input[type=file]{display:none}
+.btn-docs{background:transparent;border-color:var(--border-light);color:var(--paper)}
+.btn-docs:hover{border-color:var(--gold);color:var(--gold)}
+#doc-modal{position:fixed;inset:0;background:rgba(26,20,16,.65);z-index:6000;display:none;align-items:center;justify-content:center}
+#doc-modal.show{display:flex}
+.doc-box{background:var(--panel-bg);border:2px solid var(--gold);border-radius:6px;width:min(620px,92vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden}
+.doc-box-hd{background:var(--ink);color:var(--paper);padding:11px 16px;display:flex;align-items:center;justify-content:space-between}
+.doc-box-hd h2{font-size:14px;letter-spacing:2px}
+.doc-close{background:transparent;border:1px solid var(--gold);color:var(--gold);border-radius:3px;cursor:pointer;padding:3px 10px;font-family:inherit;font-size:12px}
+.doc-list{overflow-y:auto;padding:10px 12px}
+.doc-row{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--border-light);border-radius:4px;padding:9px 11px;margin-bottom:7px}
+.doc-meta{flex:1;min-width:0}
+.doc-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.doc-sub{font-size:11px;color:#999;font-family:'JetBrains Mono',monospace;margin-top:2px}
+.doc-btn{padding:5px 12px;border:1.5px solid var(--gold);background:transparent;color:var(--gold);border-radius:3px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:600;white-space:nowrap}
+.doc-btn:hover{background:var(--gold);color:var(--ink)}
+.doc-btn.del{border-color:#d9a7a0;color:var(--red-seal)}
+.doc-btn.del:hover{background:var(--red-seal);color:#fff}
+.doc-empty{text-align:center;color:var(--border);font-size:13px;letter-spacing:1px;padding:30px 10px;line-height:2}
+#st-backend{color:#888}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-title">
+    <div class="seal">審</div>
+    <h1>PDF 審查意見系統</h1>
+    <div class="header-dev">
+      <span>開發者：H.H.Huang</span>
+      <span>開發日期：2026/3/30</span>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-docs" id="docs-btn" onclick="openDocList()">📁 文件清單</button>
+    <button class="btn btn-open" onclick="document.getElementById('fi').click()">📂 開啟 PDF</button>
+    <button class="btn btn-save" id="save-btn" onclick="savePDF()" disabled>💾 另存 PDF</button>
+    <button class="btn btn-export" id="export-btn" onclick="exportCSV()" disabled>⬇ 匯出 CSV</button>
+    <input type="file" id="fi" accept=".pdf" onchange="loadPDF(event)">
+  </div>
+</header>
+
+<div class="main">
+  <div class="pdf-panel">
+    <div class="pdf-toolbar">
+      <button class="nav-btn" id="prev-btn" onclick="changePage(-1)" disabled>◀</button>
+      <span class="page-info" id="page-info">— / —</span>
+      <button class="nav-btn" id="next-btn" onclick="changePage(1)" disabled>▶</button>
+      <div class="toolbar-sep"></div>
+      <span class="tool-label">工具：</span>
+      <button class="tool-btn active" id="tool-none"      onclick="setMode('none')">🚫 關閉</button>
+      <button class="tool-btn"        id="tool-select"    onclick="setMode('select')">𝐓 選取</button>
+      <button class="tool-btn t-ul"   id="tool-underline" onclick="setMode('underline')"><span style="text-decoration:underline;text-underline-offset:3px">底線+意見</span></button>
+      <button class="tool-btn t-note" id="tool-note"      onclick="setMode('note')">📌 貼注</button>
+      <div class="zoom-controls">
+        <button class="nav-btn" onclick="changeZoom(-.15)">－</button>
+        <span class="zoom-label" id="zoom-label">140%</span>
+        <button class="nav-btn" onclick="changeZoom(.15)">＋</button>
+      </div>
+    </div>
+    <div class="pdf-viewport" id="pdf-viewport">
+      <div class="drop-zone" id="drop-zone" onclick="document.getElementById('fi').click()">
+        <div class="icon">📄</div>
+        <p>點擊或拖曳 PDF 至此</p>
+        <small>支援 .pdf 格式</small>
+      </div>
+      <div id="pdf-container" style="display:none">
+        <canvas id="pdf-canvas"></canvas>
+        <svg id="hl-layer"></svg>
+        <div id="txt-layer" class="m-none"></div>
+        <div id="ann-layer"></div>
+        <div id="note-ghost"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="right-panel">
+    <div class="rp-input">
+      <div class="sec-title">頁面審查意見</div>
+      <div class="page-badge">第 <span class="num" id="cur-page-badge">—</span> 頁</div>
+      <textarea class="rp-ta" id="rp-ta" placeholder="輸入本頁整體審查意見… (Ctrl+Enter 送出)" disabled></textarea>
+      <button class="add-btn" id="add-btn" onclick="addPageComment()" disabled>＋ 新增意見</button>
+    </div>
+    <div class="rp-list">
+      <div class="rp-list-hd">
+        <span class="sec-title" style="margin-bottom:0">所有標記列表</span>
+        <span class="cnt-badge" id="cnt-badge">0</span>
+      </div>
+      <div class="rp-scroll" id="rp-scroll">
+        <div class="empty-st" id="empty-st">尚無標記<br><small>開啟 PDF 後即可新增意見</small></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="statusbar">
+  <div>檔案：<span id="st-file">未載入</span></div>
+  <div>頁數：<span id="st-pages">—</span></div>
+  <div>筆數：<span id="st-count">0</span></div>
+  <div>後端：<span id="st-backend">偵測中…</span></div>
+  <span class="mode-pill mp-none" id="mode-pill">模式：關閉</span>
+</div>
+
+<div id="doc-modal">
+  <div class="doc-box">
+    <div class="doc-box-hd"><h2>📁 已上傳文件</h2><button class="doc-close" onclick="closeDocList()">關閉 ✕</button></div>
+    <div class="doc-list" id="doc-list"><div class="doc-empty">載入中…</div></div>
+  </div>
+</div>
+
+<div id="sel-tip">
+  <button class="tip-copy" onclick="copySel()">📋 複製</button>
+  <button class="tip-ul"   onclick="underlineSel()">底線＋意見</button>
+</div>
+
+<div id="toast"></div>
+
+<div id="save-overlay">
+  <div class="save-box">
+    <div class="save-icon">💾</div>
+    <div id="save-msg">產生 PDF 中…</div>
+    <div class="prog-wrap"><div class="prog-bar" id="prog-bar" style="width:0"></div></div>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════
+   INIT
+═══════════════════════════════════════ */
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+let pdfDoc=null, curPage=1, totalPages=0, scale=1.4;
+let mode='none';
+let items=[];      // all annotation items: {id,page,type,text,time, ...typeData}
+let idCtr=1;
+let rawBytes=null, origName='annotated.pdf';
+let curVP=null;
+let backendOk=false, currentDocId=null, saveTimer=null;
+
+// per-page annotation data (canvas-coord based, rebuilt on zoom)
+// items store xPct/yPct and ulRects (scaled; refreshed on render)
+
+/* ═══════════════════════════════════════
+   DRAG & DROP
+═══════════════════════════════════════ */
+const vpEl=document.getElementById('pdf-viewport');
+vpEl.addEventListener('dragover',e=>e.preventDefault());
+vpEl.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f&&f.type==='application/pdf')loadFile(f)});
+
+/* ═══════════════════════════════════════
+   LOAD PDF
+═══════════════════════════════════════ */
+function loadPDF(e){const f=e.target.files[0];if(f)loadFile(f)}
+
+async function loadFile(file){
+  const ab=await file.arrayBuffer();
+  let restored=null;
+  currentDocId=null;
+  if(backendOk){
+    try{
+      const r=await fetch('/api/docs?name='+encodeURIComponent(file.name),
+        {method:'POST',headers:{'Content-Type':'application/pdf'},body:ab.slice(0)});
+      if(r.ok){
+        const meta=await r.json();
+        currentDocId=meta.id;
+        restored=await fetchReview(meta.id);
+        toast(meta.deduped?'已開啟既有文件與意見 ✓':'已上傳至後端 ✓');
+      }else{
+        const e=await r.json().catch(()=>({}));
+        toast('後端上傳失敗（'+(e.error||r.status)+'），改用純前端模式');
+      }
+    }catch(err){ setBackend(false); toast('後端不可用，改用純前端模式'); }
+  }
+  await loadBytes(ab,file.name,restored);
+}
+
+async function loadBytes(ab,name,restored){
+  origName=name.replace(/\.pdf$/i,'')+'-審查.pdf';
+  rawBytes=ab.slice(0);
+  pdfDoc=await pdfjsLib.getDocument({data:ab.slice(0)}).promise;
+  totalPages=pdfDoc.numPages; curPage=1;
+  items=(restored&&Array.isArray(restored.items))?restored.items:[];
+  items.forEach(it=>{it.saved=true;delete it.pxRects});
+  items.sort(sortItems);
+  idCtr=items.reduce((m,it)=>Math.max(m,it.id||0),0)+1;
+  if(restored&&restored.idCtr)idCtr=Math.max(idCtr,restored.idCtr);
+
+  document.getElementById('drop-zone').style.display='none';
+  document.getElementById('pdf-container').style.display='inline-block';
+  ['prev-btn','next-btn'].forEach(id=>document.getElementById(id).disabled=false);
+  document.getElementById('rp-ta').disabled=false;
+  document.getElementById('add-btn').disabled=false;
+  document.getElementById('st-file').textContent=name;
+  document.getElementById('st-pages').textContent=totalPages;
+  await renderPage(curPage);
+  updateAll();
+}
+
+/* ═══════════════════════════════════════
+   BACKEND PERSISTENCE (Rust service)
+   後端不可用時自動 fallback 純前端模式
+═══════════════════════════════════════ */
+function setBackend(ok){
+  backendOk=ok;
+  const el=document.getElementById('st-backend');
+  el.textContent=ok?'已連線（意見自動存檔）':'未連線（純前端模式）';
+  el.style.color=ok?'#8bc34a':'#c0392b';
+}
+async function checkBackend(){
+  try{
+    const r=await fetch('/api/health');
+    setBackend(r.ok);
+  }catch(e){ setBackend(false); }
+}
+async function fetchReview(id){
+  try{
+    const r=await fetch('/api/reviews/'+encodeURIComponent(id));
+    if(r.ok)return await r.json();
+  }catch(e){}
+  return null;
+}
+function scheduleSave(){
+  if(!backendOk||!currentDocId)return;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(saveReview,600);
+}
+async function saveReview(){
+  if(!backendOk||!currentDocId)return;
+  const payload={items:items.filter(it=>it.saved&&it.text).map(it=>{
+    const o=Object.assign({},it); delete o.pxRects; return o;
+  }),idCtr};
+  try{
+    const r=await fetch('/api/reviews/'+encodeURIComponent(currentDocId),
+      {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(!r.ok)toast('意見存檔失敗（'+r.status+'）');
+  }catch(e){ setBackend(false); toast('後端連線中斷，意見暫存於本頁'); }
+}
+async function openDocList(){
+  const modal=document.getElementById('doc-modal');
+  const list=document.getElementById('doc-list');
+  modal.classList.add('show');
+  if(!backendOk){
+    list.innerHTML='<div class="doc-empty">後端未連線（純前端模式）<br><small>透過 Rust 服務開啟本頁即可使用文件清單</small></div>';
+    return;
+  }
+  list.innerHTML='<div class="doc-empty">載入中…</div>';
+  try{
+    const r=await fetch('/api/docs');
+    if(!r.ok)throw new Error(r.status);
+    const docs=await r.json();
+    if(!docs.length){
+      list.innerHTML='<div class="doc-empty">尚無已上傳文件<br><small>開啟 PDF 後會自動上傳至後端</small></div>';
+      return;
+    }
+    list.innerHTML='';
+    docs.forEach(d=>{
+      const row=document.createElement('div'); row.className='doc-row';
+      const when=d.uploaded_at?new Date(d.uploaded_at*1000).toLocaleString('zh-TW',{hour12:false}):'';
+      const kb=d.size>=1048576?(d.size/1048576).toFixed(1)+' MB':Math.max(1,Math.round(d.size/1024))+' KB';
+      row.innerHTML=`<div class="doc-meta"><div class="doc-name">${esc(d.name)}</div>
+        <div class="doc-sub">${kb}・${esc(when)}${d.id===currentDocId?'・目前開啟中':''}</div></div>
+        <button class="doc-btn" onclick="openDoc('${d.id}')">開啟</button>
+        <button class="doc-btn del" onclick="deleteDoc('${d.id}')">刪除</button>`;
+      list.appendChild(row);
+    });
+  }catch(e){
+    list.innerHTML='<div class="doc-empty">文件清單載入失敗</div>';
+  }
+}
+function closeDocList(){document.getElementById('doc-modal').classList.remove('show')}
+async function openDoc(id){
+  try{
+    const r=await fetch('/api/docs/'+encodeURIComponent(id));
+    if(!r.ok){toast('文件下載失敗（'+r.status+'）');return}
+    const name=decodeURIComponent(r.headers.get('X-Doc-Name')||'document.pdf');
+    const ab=await r.arrayBuffer();
+    const restored=await fetchReview(id);
+    currentDocId=id;
+    closeDocList();
+    await loadBytes(ab,name,restored);
+    toast('已開啟文件與既有意見 ✓');
+  }catch(e){ toast('開啟文件失敗'); }
+}
+async function deleteDoc(id){
+  if(!confirm('確定刪除此文件與其全部審查意見？'))return;
+  try{
+    const r=await fetch('/api/docs/'+encodeURIComponent(id),{method:'DELETE'});
+    if(r.ok){
+      if(id===currentDocId)currentDocId=null;
+      toast('文件已刪除');
+      openDocList();
+    }else toast('刪除失敗（'+r.status+'）');
+  }catch(e){ toast('刪除失敗'); }
+}
+document.getElementById('doc-modal').addEventListener('click',e=>{
+  if(e.target.id==='doc-modal')closeDocList();
+});
+checkBackend();
+
+/* ═══════════════════════════════════════
+   RENDER PAGE
+═══════════════════════════════════════ */
+async function renderPage(num){
+  const page=await pdfDoc.getPage(num);
+  const vp=page.getViewport({scale}); curVP=vp;
+
+  const canvas=document.getElementById('pdf-canvas');
+  canvas.width=vp.width; canvas.height=vp.height;
+  await page.render({canvasContext:canvas.getContext('2d'),viewport:vp}).promise;
+
+  // resize svg
+  const svg=document.getElementById('hl-layer');
+  svg.setAttribute('width',vp.width); svg.setAttribute('height',vp.height);
+  svg.style.cssText=`width:${vp.width}px;height:${vp.height}px`;
+
+  // resize layers
+  ['txt-layer','ann-layer'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.style.width=vp.width+'px'; el.style.height=vp.height+'px';
+  });
+
+  await buildTextLayer(page,vp);
+  refreshUnderlineRects(num); // recalculate pixel rects for current scale
+  redrawUnderlines(num);
+  redrawCallouts(num);
+
+  document.getElementById('page-info').textContent=`${num} / ${totalPages}`;
+  document.getElementById('cur-page-badge').textContent=num;
+  document.getElementById('prev-btn').disabled=num<=1;
+  document.getElementById('next-btn').disabled=num>=totalPages;
+}
+
+/* ═══════════════════════════════════════
+   TEXT LAYER
+═══════════════════════════════════════ */
+async function buildTextLayer(page,vp){
+  const tl=document.getElementById('txt-layer'); tl.innerHTML='';
+  const tc=await page.getTextContent();
+  tc.items.forEach(item=>{
+    if(!item.str)return;
+    const tx=pdfjsLib.Util.transform(vp.transform,item.transform);
+    const fs=Math.sqrt(tx[2]*tx[2]+tx[3]*tx[3]);
+    const angle=Math.atan2(tx[1],tx[0]);
+    const span=document.createElement('span');
+    span.textContent=item.str;
+    span.style.fontSize=fs+'px';
+    span.style.left=tx[4]+'px'; span.style.top=(tx[5]-fs)+'px';
+    if(item.width>0&&item.str.length>0){
+      const sx=(item.width*vp.scale)/(fs*item.str.length);
+      span.style.transform=`scaleX(${sx})${angle?` rotate(${angle}rad)`:''}`;
+    }
+    tl.appendChild(span);
+  });
+}
+
+/* ═══════════════════════════════════════
+   MODE
+═══════════════════════════════════════ */
+function setMode(m){
+  mode=m;
+  const tl=document.getElementById('txt-layer');
+  tl.className=m==='select'?'m-select':m==='underline'?'m-underline':'m-none';
+  const al=document.getElementById('ann-layer');
+  al.className=m==='note'?'m-note':'';
+  ['none','select','underline','note'].forEach(x=>document.getElementById('tool-'+x).classList.toggle('active',x===m));
+  const labels={none:'模式：關閉',select:'模式：選取',underline:'模式：底線+意見',note:'模式：貼注'};
+  const classMap={none:'mp-none',select:'mp-select',underline:'mp-underline',note:'mp-note'};
+  const pill=document.getElementById('mode-pill');
+  pill.textContent=labels[m]; pill.className='mode-pill '+classMap[m];
+  hideTip(); document.getElementById('note-ghost').style.display='none';
+}
+
+/* ═══════════════════════════════════════
+   SELECTION TOOLTIP
+═══════════════════════════════════════ */
+const selTip=document.getElementById('sel-tip');
+document.addEventListener('mouseup',e=>{
+  if(mode==='none'||mode==='note')return;
+  const tl=document.getElementById('txt-layer');
+  if(!tl.contains(e.target)&&!selTip.contains(e.target))return;
+  if(selTip.contains(e.target))return;
+  setTimeout(()=>{
+    const sel=window.getSelection();
+    if(!sel||sel.isCollapsed||!sel.toString().trim()){hideTip();return}
+    if(mode==='select'){
+      showTip(e.clientX,e.clientY);
+    }else if(mode==='underline'){
+      underlineSel();
+    }
+  },10);
+});
+document.addEventListener('mousedown',e=>{if(!selTip.contains(e.target))hideTip()});
+function showTip(x,y){
+  selTip.style.display='flex';
+  let tx=x, ty=y-50;
+  if(tx+180>window.innerWidth-8)tx=window.innerWidth-188;
+  if(ty<8)ty=y+20;
+  selTip.style.left=tx+'px'; selTip.style.top=ty+'px';
+}
+function hideTip(){selTip.style.display='none'}
+
+/* ═══════════════════════════════════════
+   COPY
+═══════════════════════════════════════ */
+function copySel(){
+  const txt=(window.getSelection()||'').toString().trim();
+  if(!txt)return;
+  navigator.clipboard.writeText(txt).then(()=>toast('已複製 ✓')).catch(()=>{
+    const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);toast('已複製 ✓');
+  });
+  hideTip(); window.getSelection().removeAllRanges();
+}
+
+/* ═══════════════════════════════════════
+   UNDERLINE + COMMENT
+   Flow: select text → underline drawn → input popup appears on canvas
+═══════════════════════════════════════ */
+function underlineSel(){
+  const sel=window.getSelection();
+  if(!sel||sel.isCollapsed)return;
+  const selText=sel.toString().trim(); if(!selText)return;
+
+  const tl=document.getElementById('txt-layer');
+  const tlR=tl.getBoundingClientRect();
+  const range=sel.getRangeAt(0);
+
+  // collect raw screen rects relative to text layer
+  const clientRects=Array.from(range.getClientRects())
+    .map(r=>({x:r.left-tlR.left,y:r.top-tlR.top,w:r.width,h:r.height}))
+    .filter(r=>r.w>1);
+  if(!clientRects.length){hideTip();window.getSelection().removeAllRanges();return}
+
+  // Store as canvas-fraction for zoom-robustness
+  const pctRects=clientRects.map(r=>({
+    xPct:r.x/curVP.width, yPct:r.y/curVP.height,
+    wPct:r.w/curVP.width, hPct:r.h/curVP.height
+  }));
+
+  // Anchor point: right end of last rect, vertically centred
+  const last=clientRects[clientRects.length-1];
+  const anchorXPct=(last.x+last.w)/curVP.width;
+  const anchorYPct=(last.y+last.h/2)/curVP.height;
+
+  const id=idCtr++;
+  const time=nowStr();
+  items.push({id,page:curPage,type:'underline',text:'',time,selText,pctRects,anchorXPct,anchorYPct,saved:false});
+  items.sort(sortItems);
+
+  redrawUnderlines(curPage);
+  redrawCallouts(curPage);
+  // open the input on the newly created callout
+  openCalloutInput(id);
+
+  hideTip(); window.getSelection().removeAllRanges();
+  updateAll();
+}
+
+/* ═══════════════════════════════════════
+   UNDERLINE RENDERING
+═══════════════════════════════════════ */
+function refreshUnderlineRects(pageNum){
+  // recalculate px rects from pct for current scale / curVP
+  items.filter(it=>it.page===pageNum&&it.type==='underline').forEach(it=>{
+    it.pxRects=it.pctRects.map(r=>({
+      x:r.xPct*curVP.width, y:r.yPct*curVP.height,
+      w:r.wPct*curVP.width, h:r.hPct*curVP.height
+    }));
+  });
+}
+
+function redrawUnderlines(pageNum){
+  const svg=document.getElementById('hl-layer'); svg.innerHTML='';
+  items.filter(it=>it.page===pageNum&&it.type==='underline').forEach(it=>{
+    (it.pxRects||[]).forEach(r=>{
+      const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('x1',r.x);   line.setAttribute('y1',r.y+r.h-1);
+      line.setAttribute('x2',r.x+r.w); line.setAttribute('y2',r.y+r.h-1);
+      line.setAttribute('stroke','#e74c3c');
+      line.setAttribute('stroke-width','2');
+      line.setAttribute('stroke-linecap','round');
+      svg.appendChild(line);
+    });
+  });
+}
+
+/* ═══════════════════════════════════════
+   CALLOUT BOXES ON PDF (ann-layer)
+═══════════════════════════════════════ */
+function redrawCallouts(pageNum){
+  const al=document.getElementById('ann-layer');
+  // remove only callout elements (not ghost)
+  al.querySelectorAll('.ann-callout').forEach(el=>el.remove());
+
+  items.filter(it=>it.page===pageNum).forEach(it=>{
+    buildCallout(it);
+  });
+}
+
+function buildCallout(it){
+  const al=document.getElementById('ann-layer');
+  if(it.page!==curPage)return;
+
+  // anchor position in canvas px
+  let ax,ay;
+  if(it.type==='underline'){
+    ax=it.anchorXPct*curVP.width;
+    ay=it.anchorYPct*curVP.height;
+  }else if(it.type==='note'||it.type==='comment'){
+    ax=it.xPct*curVP.width;
+    ay=it.yPct*curVP.height;
+  }else return;
+
+  const box=document.createElement('div');
+  box.className='ann-callout type-'+it.type;
+  box.dataset.id=it.id;
+
+  // position: to the right of anchor, vertically centred
+  const LEFT_OFFSET=10, calloutW=190;
+  let bx=ax+LEFT_OFFSET;
+  let by=ay-20;
+  // keep inside canvas
+  if(bx+calloutW>curVP.width-4) bx=ax-calloutW-LEFT_OFFSET;
+  if(bx<2) bx=2;
+  if(by<2) by=2;
+  box.style.left=bx+'px'; box.style.top=by+'px';
+
+  const typeLabel={underline:'底線意見',note:'貼注',comment:'頁面意見'}[it.type]||'';
+
+  if(!it.saved){
+    box.innerHTML=`
+      <div class="ann-header">
+        <span class="ann-label">${typeLabel}</span>
+        <button class="ann-del" onclick="deleteItem(${it.id})" title="取消">✕</button>
+      </div>
+      <div class="ann-edit-wrap">
+        ${it.type==='underline'&&it.selText?`<div style="font-size:10px;color:#c0392b;padding:0 0 4px;border-bottom:1px solid #fcc;margin-bottom:5px;word-break:break-all">「${esc(it.selText.slice(0,60))}${it.selText.length>60?'…':''}」</div>`:''}
+        <textarea class="ann-ta" id="ann-ta-${it.id}" placeholder="輸入審查意見…" rows="3">${esc(it.text||'')}</textarea>
+        <button class="ann-save" onclick="saveCallout(${it.id})">✓ 儲存意見</button>
+      </div>`;
+    al.appendChild(box);
+    setTimeout(()=>{const ta=document.getElementById('ann-ta-'+it.id);if(ta)ta.focus()},30);
+  }else{
+    box.innerHTML=`
+      <div class="ann-header">
+        <span class="ann-label">${typeLabel}</span>
+        <button class="ann-del" onclick="deleteItem(${it.id})" title="刪除">✕</button>
+      </div>
+      <div class="ann-body">${it.type==='underline'&&it.selText?`<span style="color:#c0392b;font-size:10px">「${esc(it.selText.slice(0,50))}${it.selText.length>50?'…':''}」</span>\n`:''}${esc(it.text)}</div>
+      <div style="padding:0 7px 5px;display:flex;gap:4px">
+        <button class="ann-save" style="background:#555" onclick="editCallout(${it.id})">✏️ 編輯</button>
+      </div>`;
+    al.appendChild(box);
+  }
+}
+
+function openCalloutInput(id){
+  const it=items.find(x=>x.id===id); if(!it)return;
+  it.saved=false;
+  redrawCallouts(curPage);
+}
+
+function saveCallout(id){
+  const it=items.find(x=>x.id===id); if(!it)return;
+  const ta=document.getElementById('ann-ta-'+id);
+  const txt=ta?ta.value.trim():'';
+  if(!txt){toast('請輸入審查意見內容');if(ta)ta.focus();return}
+  it.text=txt; it.saved=true;
+  redrawCallouts(curPage);
+  updateAll();
+  toast('意見已儲存 ✓');
+}
+
+function editCallout(id){
+  const it=items.find(x=>x.id===id); if(!it)return;
+  openCalloutInput(id);
+}
+
+/* ═══════════════════════════════════════
+   NOTE (📌 click-to-place)
+═══════════════════════════════════════ */
+const annLayer=document.getElementById('ann-layer');
+const noteGhost=document.getElementById('note-ghost');
+
+annLayer.addEventListener('mousemove',e=>{
+  if(mode!=='note')return;
+  const r=annLayer.getBoundingClientRect();
+  noteGhost.style.display='block';
+  noteGhost.style.left=(e.clientX-r.left)+'px';
+  noteGhost.style.top=(e.clientY-r.top)+'px';
+});
+annLayer.addEventListener('mouseleave',()=>{noteGhost.style.display='none'});
+annLayer.addEventListener('click',e=>{
+  if(mode!=='note')return;
+  if(e.target.closest('.ann-callout'))return;
+  const r=annLayer.getBoundingClientRect();
+  const x=e.clientX-r.left, y=e.clientY-r.top;
+  placeNote(x/curVP.width, y/curVP.height);
+});
+
+function placeNote(xPct,yPct){
+  const id=idCtr++;
+  items.push({id,page:curPage,type:'note',text:'',time:nowStr(),xPct,yPct,saved:false});
+  items.sort(sortItems);
+  redrawCallouts(curPage);
+  updateAll();
+}
+
+/* ═══════════════════════════════════════
+   PAGE COMMENT (right panel)
+═══════════════════════════════════════ */
+function addPageComment(){
+  const txt=document.getElementById('rp-ta').value.trim();
+  if(!txt){document.getElementById('rp-ta').focus();return}
+  const id=idCtr++;
+  // anchor to top-right area of page
+  const xPct=0.85, yPct=0.05+0.04*(items.filter(it=>it.page===curPage&&it.type==='comment').length);
+  items.push({id,page:curPage,type:'comment',text:txt,time:nowStr(),xPct,yPct,saved:true});
+  items.sort(sortItems);
+  document.getElementById('rp-ta').value='';
+  redrawCallouts(curPage);
+  updateAll();
+}
+
+/* ═══════════════════════════════════════
+   DELETE
+═══════════════════════════════════════ */
+function deleteItem(id){
+  items=items.filter(x=>x.id!==id);
+  redrawUnderlines(curPage);
+  redrawCallouts(curPage);
+  updateAll();
+}
+
+function gotoPage(p){if(pdfDoc){curPage=p;renderPage(p)}}
+
+/* ═══════════════════════════════════════
+   RIGHT-PANEL LIST
+═══════════════════════════════════════ */
+function renderList(){
+  const scroll=document.getElementById('rp-scroll');
+  const empty=document.getElementById('empty-st');
+  scroll.querySelectorAll('.ann-card').forEach(el=>el.remove());
+  const saved=items.filter(it=>it.saved&&it.text);
+  if(!saved.length){empty.style.display='block';document.getElementById('cnt-badge').textContent='0';return}
+  empty.style.display='none';
+  saved.forEach(it=>{
+    const tagMap={comment:'<span class="t-tag tt-comment">意見</span>',underline:'<span class="t-tag tt-ul">底線</span>',note:'<span class="t-tag tt-note">貼注</span>'};
+    const preview=it.type==='underline'&&it.selText?`「${it.selText.slice(0,20)}…」\n${it.text}`:it.text;
+    const card=document.createElement('div'); card.className='ann-card';
+    card.innerHTML=`<div class="ann-card-hd">
+      <div class="ann-card-pg"><span class="lbl">P</span><span class="pg-num">${String(it.page).padStart(2,'0')}</span>${tagMap[it.type]||''}</div>
+      <span class="ann-card-meta">${it.time}</span></div>
+      <div class="ann-card-body">
+        <div class="ann-card-txt">${esc(preview)}</div>
+        <div class="card-actions">
+          <button class="ic-btn go" title="跳至該頁" onclick="gotoPage(${it.page})">⇒</button>
+          <button class="ic-btn" title="刪除" onclick="deleteItem(${it.id})">✕</button>
+        </div>
+      </div>`;
+    scroll.appendChild(card);
+  });
+  document.getElementById('cnt-badge').textContent=saved.length;
+}
+
+/* ═══════════════════════════════════════
+   PAGE NAV / ZOOM
+═══════════════════════════════════════ */
+function changePage(d){const n=curPage+d;if(n>=1&&n<=totalPages){curPage=n;renderPage(n)}}
+function changeZoom(d){
+  scale=Math.max(.5,Math.min(3,scale+d));
+  document.getElementById('zoom-label').textContent=Math.round(scale*100)+'%';
+  if(pdfDoc)renderPage(curPage);
+}
+
+/* ═══════════════════════════════════════
+   SAVE PDF (pdf-lib)
+   CJK fix: render annotation text onto an offscreen <canvas> using the
+   browser's native CJK font, export as PNG, then embed the PNG image
+   into the PDF page via pdf-lib. No drawText with CJK at all.
+═══════════════════════════════════════ */
+async function savePDF(){
+  if(!rawBytes)return;
+  setProgress('載入 PDF…',5);
+  try{
+    const {PDFDocument,rgb}=PDFLib;
+    const freshBytes=rawBytes.slice(0);
+    const doc=await PDFDocument.load(freshBytes,{ignoreEncryption:true});
+    const pages=doc.getPages();
+
+    // ── Insert summary page as first page ──
+    setProgress('產生審查摘要頁…',8);
+    const summaryPng = await buildSummaryPageImg(doc.getPages()[0].getSize());
+    const summaryPdfPage = doc.insertPage(0);  // insert blank page at index 0
+    const {width:sW,height:sH} = summaryPdfPage.getSize();
+    const summaryEmbedded = await doc.embedPng(summaryPng);
+    summaryPdfPage.drawImage(summaryEmbedded,{x:0,y:0,width:sW,height:sH});
+
+    for(let pg=1;pg<=pages.length-1;pg++){  // pages.length grew by 1 after insertPage
+      const pdfPg=pages[pg];  // pages[0] is now summary; original page pg is at index pg
+      const {width:pW,height:pH}=pdfPg.getSize();
+      const pjsPg=await pdfDoc.getPage(pg);
+      const baseVP=pjsPg.getViewport({scale:1});
+
+      // ── underlines ──
+      for(const it of items.filter(it=>it.page===pg&&it.type==='underline')){
+        const scX=pW/baseVP.width, scY=pH/baseVP.height;
+        for(const r of (it.pctRects||[])){
+          const px=r.xPct*baseVP.width*scX;
+          const py=pH-((r.yPct+r.hPct)*baseVP.height*scY);
+          const pw=r.wPct*baseVP.width*scX;
+          pdfPg.drawLine({
+            start:{x:clamp(px,0,pW-1),y:clamp(py,0,pH-1)},
+            end:{x:clamp(px+pw,0,pW-1),y:clamp(py,0,pH-1)},
+            thickness:1.5,color:rgb(.878,.286,.169),opacity:.9
+          });
+        }
+        if(it.saved&&it.text){
+          const ax=clamp(it.anchorXPct*pW,0,pW);
+          const ay=clamp(pH-(it.anchorYPct*pH),0,pH);
+          const imgBytes=await textToImgBytes(
+            '底線意見',it.text,'#fff0f0','#e74c3c');
+          await embedImgBox(doc,pdfPg,imgBytes,ax+8,ay,pW,pH);
+        }
+      }
+
+      // ── notes ──
+      for(const it of items.filter(it=>it.page===pg&&it.type==='note'&&it.saved&&it.text)){
+        const ax=clamp(it.xPct*pW,0,pW);
+        const ay=clamp(pH-(it.yPct*pH),0,pH);
+        pdfPg.drawCircle({x:ax,y:ay,size:4,color:rgb(.482,.122,.659),opacity:.9});
+        const imgBytes=await textToImgBytes(
+          '貼注',it.text,'#f3e5f5','#ab47bc');
+        await embedImgBox(doc,pdfPg,imgBytes,ax+8,ay,pW,pH);
+      }
+
+      // ── page comments ──
+      for(const it of items.filter(it=>it.page===pg&&it.type==='comment'&&it.saved&&it.text)){
+        const ax=clamp(it.xPct*pW,0,pW);
+        const ay=clamp(pH-(it.yPct*pH),0,pH);
+        const imgBytes=await textToImgBytes(
+          '審查意見',it.text,'#e8f5e9','#43a047');
+        await embedImgBox(doc,pdfPg,imgBytes,ax,ay,pW,pH);
+      }
+
+      setProgress('嵌入標記…',10+Math.round(pg/pages.length*80));
+    }
+
+    setProgress('儲存中…',95);
+    const bytes=await doc.save();
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));
+    a.download=origName; a.click();
+    setProgress('完成！',100);
+    setTimeout(()=>hideProgress(),1400);
+    toast('PDF 已儲存 ✓');
+  }catch(e){
+    hideProgress();
+    console.error('savePDF error:',e);
+    toast('儲存失敗：'+String(e.message||e));
+  }
+}
+
+/**
+ * buildSummaryPageImg — renders the full annotation review table onto a
+ * canvas at the same dimensions as the first PDF page, then returns PNG bytes.
+ * Uses the browser's native CJK font rendering so all Chinese text displays correctly.
+ */
+async function buildSummaryPageImg(pageSize){
+  const {width:pW, height:pH} = pageSize;
+
+  // We render at 1.5× for crispness then let pdf-lib scale to fill the page
+  const DPR    = 1.5;
+  const cW     = Math.round(pW  * DPR);
+  const cH     = Math.round(pH  * DPR);
+
+  const c   = document.createElement('canvas');
+  c.width   = cW; c.height = cH;
+  const ctx = c.getContext('2d');
+  ctx.scale(DPR, DPR);
+
+  const FONT_BODY  = "13px 'Noto Serif TC','Microsoft JhengHei',serif";
+  const FONT_TITLE = "bold 20px 'Noto Serif TC','Microsoft JhengHei',serif";
+  const FONT_HDR   = "bold 12px 'Noto Serif TC','Microsoft JhengHei',serif";
+  const FONT_SMALL = "11px 'Noto Serif TC','Microsoft JhengHei',serif";
+
+  const MAR   = 36;        // page margin
+  const innerW = pW - MAR*2;
+
+  // ── Page background ──
+  ctx.fillStyle = '#faf8f4';
+  ctx.fillRect(0, 0, pW, pH);
+
+  // Top accent bar
+  ctx.fillStyle = '#1a1410';
+  ctx.fillRect(0, 0, pW, 6);
+
+  // ── Title section ──
+  let y = MAR + 28;
+
+  ctx.font = FONT_TITLE;
+  ctx.fillStyle = '#1a1410';
+  ctx.fillText('審查意見彙整表', MAR, y);
+  y += 8;
+
+  // subtitle line
+  ctx.fillStyle = '#b8860b';
+  ctx.fillRect(MAR, y, innerW, 2);
+  y += 14;
+
+  // meta info
+  ctx.font = FONT_SMALL;
+  ctx.fillStyle = '#888';
+  const dateStr = new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'});
+  ctx.fillText(`產生日期：${dateStr}　　檔案：${origName}`, MAR, y);
+  y += 24;
+
+  // ── Collect saved items ──
+  const saved = items.filter(it => it.saved && it.text);
+  if(!saved.length){
+    ctx.font = FONT_BODY;
+    ctx.fillStyle = '#aaa';
+    ctx.fillText('（無審查意見）', MAR, y+20);
+  } else {
+
+    // ── Column layout ──
+    const COL_PG   = 44;   // 頁碼 col width
+    const COL_TYPE = 60;   // 類型 col width
+    const COL_TXT  = innerW - COL_PG - COL_TYPE - 2; // 審查意見 col width
+    const ROW_MIN  = 26;   // minimum row height
+    const HDR_H    = 28;
+
+    // helper: wrap text to fit colW, return lines array
+    function wrapCol(text, colW){
+      ctx.font = FONT_BODY;
+      const chars = Array.from(String(text));
+      const lines = []; let cur = '';
+      for(const ch of chars){
+        const test = cur + ch;
+        if(ctx.measureText(test).width > colW - 8 && cur){ lines.push(cur); cur = ch; }
+        else cur = test;
+      }
+      if(cur) lines.push(cur);
+      return lines;
+    }
+
+    const typeLabel = {comment:'審查意見', underline:'底線標記', note:'貼注'};
+    const typeColor = {comment:'#2e7d32', underline:'#c0392b', note:'#7b1fa2'};
+
+    // Pre-compute row heights
+    const rows = saved.map(it => {
+      const textLines = wrapCol(it.text, COL_TXT);
+      const rowH = Math.max(ROW_MIN, textLines.length * 16 + 10);
+      return { it, textLines, rowH };
+    });
+
+    // ── Table header ──
+    ctx.fillStyle = '#1a1410';
+    ctx.fillRect(MAR, y, innerW, HDR_H);
+
+    ctx.font = FONT_HDR;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('頁碼', MAR + 8, y + HDR_H - 9);
+    ctx.fillText('類型', MAR + COL_PG + 8, y + HDR_H - 9);
+    ctx.fillText('審查意見內容', MAR + COL_PG + COL_TYPE + 8, y + HDR_H - 9);
+    y += HDR_H;
+
+    // ── Table rows ──
+    let rowIdx = 0;
+    for(const {it, textLines, rowH} of rows){
+      // Page overflow: if row won't fit, stop (TODO: multi-page summary)
+      if(y + rowH > pH - MAR - 20){
+        ctx.font = FONT_SMALL;
+        ctx.fillStyle = '#aaa';
+        const remaining = rows.length - rowIdx;
+        ctx.fillText(`… 另有 ${remaining} 筆意見（請參閱 CSV 匯出檔）`, MAR, y + 16);
+        break;
+      }
+
+      // Alternating row bg
+      ctx.fillStyle = rowIdx % 2 === 0 ? '#ffffff' : '#f5f0e8';
+      ctx.fillRect(MAR, y, innerW, rowH);
+
+      // Row border
+      ctx.strokeStyle = '#c4a882';
+      ctx.lineWidth = 0.5;
+      ctx.strokeRect(MAR, y, innerW, rowH);
+
+      // Column dividers
+      ctx.beginPath();
+      ctx.moveTo(MAR + COL_PG, y); ctx.lineTo(MAR + COL_PG, y + rowH);
+      ctx.moveTo(MAR + COL_PG + COL_TYPE, y); ctx.lineTo(MAR + COL_PG + COL_TYPE, y + rowH);
+      ctx.stroke();
+
+      const midY = y + rowH / 2;
+
+      // Page number
+      ctx.font = "bold 12px 'JetBrains Mono','Courier New',monospace";
+      ctx.fillStyle = '#c0392b';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(it.page), MAR + COL_PG/2, midY + 5);
+      ctx.textAlign = 'left';
+
+      // Type badge
+      ctx.font = FONT_SMALL;
+      ctx.fillStyle = typeColor[it.type] || '#333';
+      ctx.fillText(typeLabel[it.type] || it.type, MAR + COL_PG + 8, midY + 5);
+
+      // Annotation text (wrapped)
+      ctx.font = FONT_BODY;
+      ctx.fillStyle = '#1a1410';
+      const baselineStart = y + Math.max(8, (rowH - textLines.length*16)/2) + 13;
+      textLines.forEach((line, li) => {
+        ctx.fillText(line, MAR + COL_PG + COL_TYPE + 8, baselineStart + li*16);
+      });
+
+      y += rowH;
+      rowIdx++;
+    }
+
+    // Bottom border of table
+    ctx.strokeStyle = '#8b7355';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(MAR, y); ctx.lineTo(MAR + innerW, y);
+    ctx.stroke();
+
+    // Total count
+    y += 14;
+    ctx.font = FONT_SMALL;
+    ctx.fillStyle = '#666';
+    ctx.fillText(`共 ${saved.length} 筆標記`, MAR, y);
+  }
+
+  // Bottom accent bar
+  ctx.fillStyle = '#1a1410';
+  ctx.fillRect(0, pH - 5, pW, 5);
+
+  // Export PNG
+  return new Promise(resolve => {
+    c.toBlob(async blob => {
+      const ab = await blob.arrayBuffer();
+      resolve(new Uint8Array(ab));
+    }, 'image/png');
+  });
+}
+
+/* ── Clamp helper ── */
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v))}
+
+/**
+ * Render a labelled annotation box as a PNG image using an offscreen canvas.
+ * The browser handles CJK rendering natively — no font embedding needed.
+ *
+ * @param {string} label   — e.g. "底線意見"
+ * @param {string} body    — annotation body text (may contain CJK)
+ * @param {string} bgColor — CSS fill colour for the box
+ * @param {string} bdColor — CSS border/label colour
+ * @returns {Promise<Uint8Array>} PNG bytes
+ */
+async function textToImgBytes(label, body, bgColor, bdColor){
+  const DPR    = 2;          // retina quality
+  const FONT   = "13px 'Noto Serif TC', 'Microsoft JhengHei', serif";
+  const LABEL_FONT = "bold 11px 'Noto Serif TC', 'Microsoft JhengHei', serif";
+  const MAX_W  = 180;        // box width in CSS px
+  const PAD    = 8;
+  const LINE_H = 18;
+
+  // ── Measure ──
+  const mCanvas = document.createElement('canvas');
+  const mCtx    = mCanvas.getContext('2d');
+  mCtx.font = FONT;
+
+  // Word-wrap body text
+  const words = Array.from(String(body));  // char-level for CJK
+  const innerW = MAX_W - PAD*2;
+  const lines  = [];
+  let cur = '';
+  for(const ch of words){
+    const test = cur + ch;
+    if(mCtx.measureText(test).width > innerW && cur){
+      lines.push(cur); cur = ch;
+    } else { cur = test; }
+  }
+  if(cur) lines.push(cur);
+
+  const boxW = MAX_W;
+  const boxH = PAD + LINE_H + lines.length * LINE_H + PAD; // label row + body rows
+
+  // ── Draw ──
+  const c   = document.createElement('canvas');
+  c.width   = boxW * DPR;
+  c.height  = boxH * DPR;
+  const ctx = c.getContext('2d');
+  ctx.scale(DPR, DPR);
+
+  // background
+  ctx.fillStyle = bgColor;
+  ctx.strokeStyle = bdColor;
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, 0, 0, boxW, boxH, 4);
+  ctx.fill(); ctx.stroke();
+
+  // label row background strip
+  ctx.fillStyle = bdColor;
+  roundRect(ctx, 0, 0, boxW, LINE_H + 2, 4);
+  ctx.fill();
+
+  // label text (white on coloured strip)
+  ctx.font = LABEL_FONT;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(label, PAD, LINE_H - 3);
+
+  // body text (dark on light bg)
+  ctx.font = FONT;
+  ctx.fillStyle = '#1a1410';
+  lines.forEach((line, i) => {
+    ctx.fillText(line, PAD, LINE_H + PAD + (i+1)*LINE_H - 4);
+  });
+
+  // Export as PNG blob → Uint8Array
+  return new Promise(resolve => {
+    c.toBlob(async blob => {
+      const ab = await blob.arrayBuffer();
+      resolve(new Uint8Array(ab));
+    }, 'image/png');
+  });
+}
+
+/** Canvas rounded-rect path helper */
+function roundRect(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y); ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r); ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h); ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r); ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+/**
+ * Embed a PNG Uint8Array as an image on a PDF page at (ax, ay).
+ * Coordinates are in PDF points (origin bottom-left).
+ */
+async function embedImgBox(doc, pdfPg, pngBytes, ax, ay, pW, pH){
+  const IMG_W = 180;  // must match MAX_W in textToImgBytes
+  // Measure actual height from the canvas aspect (approximate via byte stream size)
+  // Instead, we embed and let pdf-lib scale to a fixed width; height auto from aspect.
+  // We encoded boxH above — use a generous fixed height; pdf-lib clips to page bounds.
+  const pngImg = await doc.embedPng(pngBytes);
+  const { width: iw, height: ih } = pngImg;
+  const scale  = IMG_W / iw;
+  const imgW   = IMG_W;
+  const imgH   = Math.round(ih * scale);
+
+  // Keep box inside page (PDF coords: y is bottom-up, image draws upward from y)
+  let bx = ax;
+  let by = ay;                         // by = top-of-box in PDF space
+  if(bx + imgW > pW - 2) bx = Math.max(2, pW - imgW - 2);
+  if(bx < 2) bx = 2;
+  if(by + imgH > pH - 2) by = Math.max(2, pH - imgH - 2);
+  if(by < 2) by = 2;
+
+  pdfPg.drawImage(pngImg, {
+    x: bx,
+    y: by - imgH,       // pdf-lib draws from bottom-left of image
+    width: imgW,
+    height: imgH,
+    opacity: 0.95
+  });
+}
+
+function setProgress(msg,pct){
+  document.getElementById('save-msg').textContent=msg;
+  document.getElementById('prog-bar').style.width=pct+'%';
+  document.getElementById('save-overlay').classList.add('show');
+}
+function hideProgress(){document.getElementById('save-overlay').classList.remove('show')}
+
+/* ═══════════════════════════════════════
+   EXPORT CSV
+═══════════════════════════════════════ */
+function exportCSV(){
+  const saved=items.filter(it=>it.saved&&it.text);
+  if(!saved.length)return;
+  const BOM='\uFEFF';
+  const typeMap={comment:'審查意見',underline:'底線標記',note:'貼注'};
+  const rows=saved.map(it=>{
+    const txt=it.type==='underline'&&it.selText?`「${it.selText}」${it.text}`:it.text;
+    return `${it.page},${typeMap[it.type]||''},"${txt.replace(/"/g,'""')}"`;
+  }).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([BOM+'頁碼,類型,內容\n'+rows],{type:'text/csv;charset=utf-8;'}));
+  a.download=`審查意見_${new Date().toLocaleDateString('zh-TW').replace(/\//g,'-')}.csv`;
+  a.click();
+}
+
+/* ═══════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════ */
+function sortItems(a,b){return a.page-b.page||a.id-b.id}
+function nowStr(){return new Date().toLocaleString('zh-TW',{hour12:false,month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;')}
+
+function updateAll(){
+  scheduleSave();
+  renderList();
+  const saved=items.filter(it=>it.saved&&it.text);
+  document.getElementById('st-count').textContent=saved.length;
+  document.getElementById('export-btn').disabled=saved.length===0;
+  document.getElementById('save-btn').disabled=!rawBytes||saved.length===0;
+}
+
+let toastTmr;
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTmr); toastTmr=setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+/* ═══════════════════════════════════════
+   KEYBOARD
+═══════════════════════════════════════ */
+document.getElementById('rp-ta').addEventListener('keydown',e=>{if(e.ctrlKey&&e.key==='Enter')addPageComment()});
+document.addEventListener('keydown',e=>{
+  if(['INPUT','TEXTAREA'].includes(document.activeElement.tagName))return;
+  if(e.key==='ArrowLeft')changePage(-1);
+  if(e.key==='ArrowRight')changePage(1);
+  if(e.key==='1')setMode('none');
+  if(e.key==='2')setMode('select');
+  if(e.key==='3')setMode('underline');
+  if(e.key==='4')setMode('note');
+  if(e.key==='Escape'){setMode('none');hideProgress()}
+});
+</script>
+</body>
+</html>
