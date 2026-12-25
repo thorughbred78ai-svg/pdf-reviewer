@@ -3,6 +3,7 @@ Description=PDF reviewer (Rust)
 After=network.target
 
 [Service]
+Environment=MIMALLOC_ARENA_EAGER_COMMIT=0
 WorkingDirectory=%h/projects/pdf-reviewer
 ExecStart=%h/projects/pdf-reviewer/target/release/pdf-reviewer
 Environment=PORT=8890

@@ -5,7 +5,12 @@ edition = "2021"
 description = "PDF 審查意見系統：Rust axum 單一服務，PDF 上傳儲存與審查意見持久化"
 license = "MIT"
 
+[features]
+default = ["mimalloc"]
+mimalloc = ["dep:mimalloc"]
+
 [dependencies]
+mimalloc = { version = "0.1", optional = true, default-features = false }
 axum = "0.8"
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }

@@ -3,6 +3,13 @@
 // pdf-lib 另存 PDF 燒入標註＋意見彙整頁，匯出 CSV）；
 // 後端負責 PDF 上傳儲存與意見 JSON 持久化，意見變更由前端 debounce 自動存回。
 // 後端不可用時前端自動 fallback 純前端模式（原單檔行為）。
+
+// 全域記憶體分配器：mimalloc（Microsoft 維護，小體積、高效能；
+// 可用 --no-default-features 關閉，改回系統分配器）。
+#[cfg(feature = "mimalloc")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use axum::{
     body::Bytes,
     extract::{DefaultBodyLimit, Path, Query, State},

@@ -148,3 +148,7 @@ curl http://127.0.0.1:8890/                   # 首次連線喚醒
 - 無登入驗證，設計為本機使用（只綁 127.0.0.1）；如需對外提供服務，
   請在前面加反向代理與存取控制，不要直接改綁 0.0.0.0。
 - 同名同大小即視為同一文件：內容不同但檔名與大小恰好相同的 PDF 會被視為同一份。
+
+## 記憶體分配器
+
+全域分配器採 [mimalloc](https://github.com/microsoft/mimalloc)（feature `mimalloc`，預設啟用）；以 `cargo build --release --no-default-features` 可改回系統分配器。小型服務建議設定環境變數 `MIMALLOC_ARENA_EAGER_COMMIT=0` 降低閒置 RSS。
