@@ -180,6 +180,10 @@ curl http://127.0.0.1:8890/                   # 首次連線喚醒
 
 ---
 
+## Telegram 查詢與推播範例
+
+Telegram 查詢與推播範例：[`telegram/`](telegram/) 內含 Python 標準函式庫 bot（指令查詢＋`/subscribe` 訂閱推播去重），token 只走環境變數、chat id 白名單，詳見 [telegram/README.md](telegram/README.md)。
+
 ## English
 
 # PDF Review Comment System (pdf-reviewer)
@@ -387,6 +391,10 @@ table with curl examples, safety rules), [`docs/API.md`](docs/API.md)
 No built-in MCP server; agents use the local HTTP API
 (127.0.0.1:8890, no auth), write/delete endpoints require user
 confirmation, and there is no OCR/text-extraction endpoint.
+
+## Telegram query & push example
+
+Telegram query & push example: [`telegram/`](telegram/) contains a standard-library Python bot (command queries plus `/subscribe` subscription pushes with dedup); token via environment only, chat-ID allow-list — see [telegram/README.md](telegram/README.md).
 
 <!-- related-projects -->
 ## 相關專案 / Related projects
