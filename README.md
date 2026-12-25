@@ -1,5 +1,9 @@
 # PDF 審查意見系統（pdf-reviewer）
 
+[繁體中文](#繁體中文) | [English](#english)
+
+## 繁體中文
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/thorughbred78ai-svg/pdf-reviewer)](https://github.com/thorughbred78ai-svg/pdf-reviewer/releases)
 [![Rust](https://img.shields.io/badge/Rust-axum-orange?logo=rust)](https://www.rust-lang.org/)
@@ -23,6 +27,10 @@ curl -L https://github.com/thorughbred78ai-svg/pdf-reviewer/releases/download/v1
 - 創作者：HHHuang（原單檔 HTML 版，開發日期 2026/3/30）
 - 授權：MIT（見 [LICENSE](LICENSE)）
 - 頁首已確認無機關標誌圖檔，僅文字標題與「審」字標記
+
+## 語言切換
+
+頁首有 **繁中 / EN** 按鈕，可即時切換繁體中文/English：介面字串（標題/標籤/按鈕/選項/placeholder/tooltip/結果表頭/錯誤訊息，以及另存 PDF 時繪製的審查意見彙整表）雙語，切換自動重繪意見清單，偏好存 localStorage（`pdf-reviewer-lang`）。儲存資料不變：使用者輸入的意見文字、檔名與 API 的 `category`/`status` 值維持原文（英文模式下，使用者文字中的已知介面詞彙可能以字典翻譯顯示，但存檔內容不變）。
 
 ## 功能
 
@@ -169,3 +177,196 @@ curl http://127.0.0.1:8890/                   # 首次連線喚醒
 ## 記憶體分配器
 
 全域分配器採 [mimalloc](https://github.com/microsoft/mimalloc)（feature `mimalloc`，預設啟用）；以 `cargo build --release --no-default-features` 可改回系統分配器。小型服務建議設定環境變數 `MIMALLOC_ARENA_EAGER_COMMIT=0` 降低閒置 RSS。
+
+---
+
+## English
+
+# PDF Review Comment System (pdf-reviewer)
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/thorughbred78ai-svg/pdf-reviewer)](https://github.com/thorughbred78ai-svg/pdf-reviewer/releases)
+[![Rust](https://img.shields.io/badge/Rust-axum-orange?logo=rust)](https://www.rust-lang.org/)
+
+![PDF Review Comment System screenshot](docs/screenshot.png)
+
+**Quick start** (Linux x86_64 prebuilt binary):
+
+```bash
+curl -L https://github.com/thorughbred78ai-svg/pdf-reviewer/releases/download/v1.0.0/pdf-reviewer-v1.0.0-linux-x86_64.tar.gz | tar xz && ./pdf-reviewer
+# Open http://127.0.0.1:8890  (PORT env var to change)
+```
+
+Or build from source: `cargo run --release`
+
+Turns the single-file HTML PDF review-comment tool into a single Rust service: the
+front end keeps the original UI and all features, while the back end (axum) stores
+uploaded PDFs and persists review comments, so you can close the browser and resume
+reviewing later.
+
+- Creator: HHHuang (original single-file HTML version, developed 2026/3/30)
+- License: MIT (see [LICENSE](LICENSE))
+- The header has no agency logo image, only a text title and the "審" (review) mark
+
+## Language
+
+The page header has a **繁中 / EN** toggle for instant Traditional Chinese / English
+switching. Interface text (titles, labels, buttons, options, placeholders, tooltips,
+result headings, error messages, and the review-summary page drawn when saving a PDF)
+is bilingual; switching re-renders the comment list, and the preference is stored in
+`localStorage` (`pdf-reviewer-lang`). Stored data is never modified: comment text you
+enter, file names, and the `category`/`status` values in the API stay in their original
+form (in English mode, known interface words inside user-entered text may be shown
+dictionary-translated, but the saved content is unchanged).
+
+## Features
+
+Front end (`src/index.html`, embedded into the binary at compile time):
+
+- pdf.js page-by-page viewing, zooming, click or drag-and-drop to open a PDF (drop anywhere in the window)
+- Three-step getting-started guide when no file is open (open PDF → select text and add comments → export)
+- Left sidebar: page thumbnails (click to jump, current page highlighted) and PDF outline bookmarks (with a hint when there is no outline), collapsible
+- Full-text search: match count, previous/next (Enter/Shift+Enter), jump to the matching page with highlighting
+- Viewing: fit width / fit page, Ctrl+wheel zoom, page-number input to jump
+- Text selection and copy
+- Underline + comment: select text to add a red underline with a callout comment box beside it
+- Notes: click a page position to place a sticky-note comment (note/page-comment callouts can be dragged)
+- Overall page comment (right panel, Ctrl+Enter to submit)
+- Comment categories (General / Important / Question / Suggested correction) and status (Pending / Replied): toggleable, filterable by category/status
+- Comment overview: click a comment to jump to its page with a flashing highlight; delete, edit (inside the callout)
+- Dark mode toggle (remembered in localStorage), keyboard-shortcut help (press `?` or "⌨ Shortcuts"), responsive narrow-screen sidebar collapse
+- Save PDF as: pdf-lib burns annotations into the PDF and inserts a "Review Comment Summary" page at the front
+- Export CSV (page, type, category, status, content; includes a BOM so Excel opens it directly)
+
+Back-end persistence (new in this Rust version):
+
+- Opening a PDF uploads it to the back end automatically; same file name + same size counts as the same document, and existing comments load automatically
+- Comments are saved back to the back end automatically after add/edit/delete (600 ms debounce)
+- "📁 Documents" reopens or deletes uploaded documents (including their comments)
+- If the back end is unavailable, it falls back to front-end-only mode automatically (original single-file behavior; comments live only in page memory)
+
+## 2026-12-24 UI/UX redesign highlights
+
+Redesigned with reference to the features and interface conventions of similar GitHub
+projects (design inspiration only; no code copied):
+
+- [react-pdf-highlighter](https://github.com/agentcooper/react-pdf-highlighter):
+  click a comment in the overview to jump to the page with highlighting
+- [react-pdf-highlighter-plus](https://github.com/DanielHolloway/react-pdf-highlighter-plus):
+  full-text search navigation, Ctrl+wheel zoom, dark theme, draggable notes
+- [Stirling-PDF](https://github.com/Stirling-Tools/Stirling-PDF):
+  toolbar grouping, dark mode
+- [PDF.js viewer](https://github.com/mozilla/pdf.js):
+  thumbnail sidebar, outline bookmarks, fit width/page, keyboard shortcuts
+
+The redesign only touched the front end `src/index.html` (1340 → 1916 lines); the
+back-end API is unchanged. The pre-redesign original was backed up as
+`src/index.html.bak-20261224` (not in the repo).
+
+## Architecture
+
+```
+Browser ── http://127.0.0.1:8890 ── pdf-reviewer (Rust axum single binary)
+                                      ├─ GET /            embedded front-end page
+                                      ├─ /api/docs        PDF upload/list/download/delete
+                                      └─ /api/reviews     comment JSON read/write
+                                      data/
+                                      ├─ docs/{id}.pdf    uploaded PDF originals
+                                      ├─ docs/{id}.json   document info (name/size/time)
+                                      └─ reviews/{id}.json review comments
+```
+
+- Single binary, no database; data is just files under `data/` — copy that directory to back up
+- Binds only `127.0.0.1:8890` (`PORT` env var changes the port, `DATA_DIR` changes the data directory)
+- Upload protections: file-name sanitization (paths and dangerous characters removed), only `.pdf` accepted with a `%PDF-` header check, 50 MB size limit, document-id allowlist validation against path traversal, atomic writes via temp file + rename
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/` | Front-end page (embedded) |
+| GET | `/api/health` | Health check, returns `{"ok":true}` |
+| POST | `/api/docs?name=<file name>` | Upload a PDF (body is raw PDF bytes); same name+size returns the existing document with `deduped:true` |
+| GET | `/api/docs` | Document list (newest first) |
+| GET | `/api/docs/{id}` | Download the PDF original (`X-Doc-Name` header is the URL-encoded file name) |
+| DELETE | `/api/docs/{id}` | Delete the document and its comments |
+| GET | `/api/reviews/{id}` | Read comment JSON (returns `{"items":[],"idCtr":1}` when none) |
+| PUT | `/api/reviews/{id}` | Write comment JSON (must contain an `items` array, 10 MB limit) |
+
+The comment JSON format is the front-end `items` array: each entry has `id`, `page`,
+`type` (`underline`/`note`/`comment`), `text`, `time`, `category`
+(一般 General / 重要 Important / 疑問 Question / 修正建議 Suggested correction),
+`status` (`pending` / `replied`); underlines also carry `selText`, `pctRects`, and
+anchor percentage coordinates, notes/page comments carry `xPct`/`yPct` (all relative
+to the page, so zoom does not affect positions). `category`/`status` were added in
+the 2026-12-24 redesign; when old data lacks them the front end fills in
+"General/Pending" automatically, so the API is fully compatible with the old format.
+
+## Build and run
+
+Requires Rust (cargo):
+
+```bash
+cargo build --release
+./target/release/pdf-reviewer        # http://127.0.0.1:8890
+PORT=9000 DATA_DIR=/path/to/data ./target/release/pdf-reviewer
+```
+
+Example systemd user service (`~/.config/systemd/user/pdf-reviewer.service`):
+
+```ini
+[Unit]
+Description=PDF reviewer (Rust)
+After=network.target
+
+[Service]
+WorkingDirectory=%h/projects/pdf-reviewer
+ExecStart=%h/projects/pdf-reviewer/target/release/pdf-reviewer
+Environment=PORT=8890
+Environment=IDLE_TIMEOUT_SECS=600
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+```
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now pdf-reviewer.service
+```
+
+## systemd socket activation (auto-stop when idle)
+
+The program supports systemd socket activation (no extra dependencies):
+`pdf-reviewer.socket` keeps listening on `127.0.0.1:8890`, and the first connection
+wakes `pdf-reviewer.service` (systemd passes the listening socket as fd 3; the
+program detects `LISTEN_FDS` and takes over). After idling longer than
+`IDLE_TIMEOUT_SECS` seconds (service default 600; set 0 to disable) the program exits
+with code 0 (`Restart=on-failure` does not restart it); the socket remains and the
+next connection wakes it again. Running the binary directly (no `LISTEN_FDS`) binds
+normally as before.
+
+Example units are in [`systemd/`](systemd/):
+
+```bash
+cp systemd/pdf-reviewer.service systemd/pdf-reviewer.socket ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user disable --now pdf-reviewer.service   # do not enable the service
+systemctl --user enable --now pdf-reviewer.socket     # enable only the socket
+curl http://127.0.0.1:8890/                   # first connection wakes it
+```
+
+## Limitations
+
+- Front-end pdf.js/pdf-lib and fonts come from CDNs (cdnjs/Google Fonts); **PDFs cannot be opened offline**. The back end and comment access themselves need no network. Full offline use would require embedding the libraries (not done).
+- The saved PDF's comment summary is a single page; overflow comments are noted as "see the CSV export" (original behavior).
+- No login authentication; designed for local use (binds 127.0.0.1 only). To serve externally, put a reverse proxy with access control in front; do not simply rebind to 0.0.0.0.
+- Same name + same size counts as the same document: different PDFs that happen to share name and size are treated as one.
+
+## Memory allocator
+
+The global allocator is [mimalloc](https://github.com/microsoft/mimalloc) (feature
+`mimalloc`, enabled by default); build with
+`cargo build --release --no-default-features` to return to the system allocator. For
+small services, setting `MIMALLOC_ARENA_EAGER_COMMIT=0` is recommended to lower idle RSS.
