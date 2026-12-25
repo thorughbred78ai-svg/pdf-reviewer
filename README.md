@@ -1,5 +1,22 @@
 # PDF 審查意見系統（pdf-reviewer）
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/thorughbred78ai-svg/pdf-reviewer)](https://github.com/thorughbred78ai-svg/pdf-reviewer/releases)
+[![Rust](https://img.shields.io/badge/Rust-axum-orange?logo=rust)](https://www.rust-lang.org/)
+
+![PDF 審查意見系統主畫面 / Screenshot](docs/screenshot.png)
+
+**快速啟動 / Quick start**（Linux x86_64 預編譯版 / prebuilt binary）：
+
+```bash
+curl -L https://github.com/thorughbred78ai-svg/pdf-reviewer/releases/download/v1.0.0/pdf-reviewer-v1.0.0-linux-x86_64.tar.gz | tar xz && ./pdf-reviewer
+# 開啟 http://127.0.0.1:8890  (open in browser; PORT env var to change)
+```
+
+或由原始碼建置 / Or build from source: `cargo run --release`
+
+
+
 把單檔 HTML 版 PDF 審查意見工具改成 Rust 單一服務：前端沿用原 UI 與全部功能，
 後端（axum）負責 PDF 上傳儲存與審查意見持久化，關掉瀏覽器再開也能接續審查。
 
