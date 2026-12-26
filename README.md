@@ -1,3 +1,19 @@
+# PDF Reviewer — Review comments that export cleanly
+
+> **Pain point:** PDF review comments get lost in email threads. This annotates in a pdf.js viewer and exports annotated PDF plus CSV.
+
+[English](#english) | [繁體中文](#zh-tw)
+
+**One-line install:** `git clone https://github.com/thorughbred78ai-svg/pdf-reviewer && cd pdf-reviewer && cargo run --release → http://127.0.0.1:8890`
+
+![screenshot](docs/screenshot.png)
+
+**Ecosystem:** [Taiwan GIS AI](https://github.com/thorughbred78ai-svg/taiwan-gis-ai) · [Gov Data MCP](https://github.com/thorughbred78ai-svg/taiwan-gov-data-mcp) · [Showcase](https://thorughbred78ai-svg.github.io/)
+
+---
+
+<a id="zh-tw"></a>
+
 # PDF 審查意見系統（pdf-reviewer）
 
 [繁體中文](#繁體中文) | [English](#english)
