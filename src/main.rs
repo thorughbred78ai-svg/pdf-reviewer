@@ -385,7 +385,7 @@ async fn make_listener(addr: &str) -> std::io::Result<tokio::net::TcpListener> {
         std_listener.set_nonblocking(true)?;
         tokio::net::TcpListener::from_std(std_listener)
     } else {
-        tokio::net::TcpListener::bind(addr).await
+        tokio::net::TcpListener::bind(&addr).await
     }
 }
 
@@ -418,7 +418,7 @@ async fn main() {
         .layer(DefaultBodyLimit::max(MAX_PDF_BYTES + 1024 * 1024))
         .with_state(state);
 
-    let addr = format!("127.0.0.1:{}", port);
+    let addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| format!("127.0.0.1:{port}"));
     let listener = match make_listener(&addr).await {
         Ok(l) => l,
         Err(e) => {

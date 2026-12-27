@@ -1,6 +1,6 @@
 [package]
 name = "pdf-reviewer"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "PDF 審查意見系統：Rust axum 單一服務，PDF 上傳儲存與審查意見持久化"
 license = "MIT"
