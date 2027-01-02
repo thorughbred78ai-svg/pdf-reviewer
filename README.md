@@ -23,7 +23,7 @@
 
 ## 繁體中文
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/thorughbred78ai-svg/pdf-reviewer)](https://github.com/thorughbred78ai-svg/pdf-reviewer/releases)
 [![Rust](https://img.shields.io/badge/Rust-axum-orange?logo=rust)](https://www.rust-lang.org/)
 
@@ -207,7 +207,7 @@ Telegram 查詢與推播範例：[`telegram/`](telegram/) 內含 Python 標準�
 
 # PDF Review Comment System (pdf-reviewer)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/thorughbred78ai-svg/pdf-reviewer)](https://github.com/thorughbred78ai-svg/pdf-reviewer/releases)
 [![Rust](https://img.shields.io/badge/Rust-axum-orange?logo=rust)](https://www.rust-lang.org/)
 
@@ -228,7 +228,7 @@ uploaded PDFs and persists review comments, so you can close the browser and res
 reviewing later.
 
 - Creator: HHHuang (original single-file HTML version, developed 2026/3/30)
-- License: MIT (see [LICENSE](LICENSE))
+- License: MIT OR Apache-2.0 (see [LICENSE](LICENSE))
 - The header has no agency logo image, only a text title and the "審" (review) mark
 
 ## Language
