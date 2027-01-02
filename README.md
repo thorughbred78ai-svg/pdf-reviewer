@@ -1,5 +1,8 @@
 # Taiwan PDF Reviewer — Review comments that export cleanly
 
+> **Maintenance status: frozen / 維護狀態：凍結。** No new features; security/dependency fixes only. For active development see [taiwan-pdf-zh-tw](https://github.com/thorughbred78ai-svg/taiwan-pdf-zh-tw) (Traditional Chinese PDF app (AGPL-3.0-only; this reviewer tool is MIT)). 本專案已凍結新功能，僅修安全與依賴問題；現役開發請見 [taiwan-pdf-zh-tw](https://github.com/thorughbred78ai-svg/taiwan-pdf-zh-tw)。
+
+
 > **Pain point:** PDF review comments get lost in email threads. This annotates in a pdf.js viewer and exports annotated PDF plus CSV.
 
 [English](#english) | [繁體中文](#zh-tw)
